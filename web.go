@@ -1,0 +1,239 @@
+package gainflow
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"time"
+)
+
+// ScrapeRequest reads one page or PDF. Only URL is required.
+type ScrapeRequest struct {
+	URL string `json:"url"`
+	// Formats defaults to markdown.
+	Formats []ScrapeFormat `json:"formats,omitempty"`
+	// OnlyMainContent drops navigation, headers and footers (default true).
+	OnlyMainContent *bool `json:"only_main_content,omitempty"`
+	// MaxTokens caps the Markdown length (100 to 200,000).
+	MaxTokens        int               `json:"max_tokens,omitempty"`
+	IncludeSelectors []string          `json:"include_selectors,omitempty"`
+	ExcludeSelectors []string          `json:"exclude_selectors,omitempty"`
+	Headers          map[string]string `json:"headers,omitempty"`
+	// Parse maps a name to a CSS selector; the texts it matches come back in
+	// ScrapeData.Parsed. It costs nothing extra.
+	Parse map[string]string `json:"parse,omitempty"`
+	// Extract asks an AI model for fields described by a prompt or a JSON schema.
+	Extract *ExtractOptions `json:"extract,omitempty"`
+	// OCR is "auto" (default), "force" or "off" for PDFs and images.
+	OCR string `json:"ocr,omitempty"`
+	// Country is an ISO 3166-1 alpha-2 code, such as "US" or "PL".
+	Country string `json:"country,omitempty"`
+	// MaxAgeSec accepts a cached copy up to this old (default 86400).
+	// Ptr(0) always reads the live page.
+	MaxAgeSec *int `json:"max_age_sec,omitempty"`
+	// ZDR skips caching and result retention (Scale and Enterprise plans).
+	ZDR bool `json:"zdr,omitempty"`
+	// TimeoutMS is the page load budget (1,000 to 60,000, default 15,000).
+	TimeoutMS int `json:"timeout_ms,omitempty"`
+	// RenderJS renders the page in a full browser.
+	RenderJS           bool           `json:"render_js,omitempty"`
+	WaitForMS          int            `json:"wait_for_ms,omitempty"`
+	WaitForSelector    string         `json:"wait_for_selector,omitempty"`
+	ScreenshotFullPage bool           `json:"screenshot_full_page,omitempty"`
+	Actions            []ScrapeAction `json:"actions,omitempty"`
+}
+
+// ExtractOptions describes the fields to extract. Schema may be any value that
+// encodes to a JSON schema, such as a map or json.RawMessage.
+type ExtractOptions struct {
+	Prompt string `json:"prompt,omitempty"`
+	Schema any    `json:"schema,omitempty"`
+}
+
+// ScrapeAction is a browser step run before the page is read.
+type ScrapeAction struct {
+	// Type is "wait", "click", "scroll" or "write".
+	Type     string `json:"type"`
+	Selector string `json:"selector,omitempty"`
+	Text     string `json:"text,omitempty"`
+	MS       int    `json:"ms,omitempty"`
+}
+
+// ScrapeResponse is the page and how it was read.
+type ScrapeResponse struct {
+	Data ScrapeData `json:"data"`
+	Meta ScrapeMeta `json:"meta"`
+}
+
+// ScrapeData is the content of a page. Batches, crawls and search results
+// return the same fields.
+type ScrapeData struct {
+	URL        string              `json:"url"`
+	FinalURL   string              `json:"final_url"`
+	Title      string              `json:"title,omitempty"`
+	Metadata   *PageMetadata       `json:"metadata,omitempty"`
+	Markdown   string              `json:"markdown,omitempty"`
+	HTML       string              `json:"html,omitempty"`
+	RawHTML    string              `json:"raw_html,omitempty"`
+	Screenshot string              `json:"screenshot,omitempty"`
+	Links      []LinkItem          `json:"links,omitempty"`
+	Images     []ImageItem         `json:"images,omitempty"`
+	Parsed     map[string][]string `json:"parsed,omitempty"`
+	Structured map[string]any      `json:"structured,omitempty"`
+	// Extracted holds the fields asked for in ScrapeRequest.Extract.
+	Extracted json.RawMessage `json:"extracted,omitempty"`
+}
+
+// ScrapeMeta describes how a page was read and what it cost.
+type ScrapeMeta struct {
+	RequestID        string            `json:"request_id"`
+	StatusCode       int               `json:"status_code"`
+	Outcome          SiteOutcome       `json:"outcome,omitempty"`
+	ContentType      string            `json:"content_type"`
+	FetchedAt        time.Time         `json:"fetched_at"`
+	Cached           bool              `json:"cached"`
+	Country          string            `json:"country"`
+	Engine           string            `json:"engine,omitempty"`
+	TokensEstimated  int               `json:"tokens_estimated,omitempty"`
+	Truncated        bool              `json:"truncated,omitempty"`
+	OCRUsed          bool              `json:"ocr_used,omitempty"`
+	AIModel          string            `json:"ai_model,omitempty"`
+	CreditsUsed      int               `json:"credits_used"`
+	CreditsBreakdown *CreditsBreakdown `json:"credits_breakdown,omitempty"`
+	CreditsRemaining *int              `json:"credits_remaining,omitempty"`
+	DurationMS       int               `json:"duration_ms"`
+}
+
+// Scrape reads one page or PDF as it is now. Accepts [WithIdempotencyKey].
+func (c *Client) Scrape(ctx context.Context, req *ScrapeRequest, opts ...RequestOption) (*ScrapeResponse, error) {
+	if req == nil || req.URL == "" {
+		return nil, errors.New("gainflow: ScrapeRequest.URL is required")
+	}
+	var out ScrapeResponse
+	if err := c.Do(ctx, http.MethodPost, "/v1/scrape", req, &out, opts...); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// MapRequest lists the URLs of one site.
+type MapRequest struct {
+	URL string `json:"url"`
+	// Search keeps URLs that match this text.
+	Search string `json:"search,omitempty"`
+	// Limit is 1 to 5,000 (default 100).
+	Limit             int    `json:"limit,omitempty"`
+	IncludeSubdomains bool   `json:"include_subdomains,omitempty"`
+	Country           string `json:"country,omitempty"`
+}
+
+// MapResponse is the list of URLs found on a site.
+type MapResponse struct {
+	Data MapData  `json:"data"`
+	Meta CallMeta `json:"meta"`
+}
+
+// MapData is the start URL and the links found under it.
+type MapData struct {
+	URL   string     `json:"url"`
+	Links []LinkItem `json:"links"`
+}
+
+// CallMeta is the request ID, timing and cost of a call.
+type CallMeta struct {
+	RequestID        string    `json:"request_id"`
+	FetchedAt        time.Time `json:"fetched_at"`
+	CreditsUsed      int       `json:"credits_used"`
+	CreditsRemaining *int      `json:"credits_remaining,omitempty"`
+	DurationMS       int       `json:"duration_ms"`
+}
+
+// Map lists every URL on a site. Accepts [WithIdempotencyKey].
+func (c *Client) Map(ctx context.Context, req *MapRequest, opts ...RequestOption) (*MapResponse, error) {
+	if req == nil || req.URL == "" {
+		return nil, errors.New("gainflow: MapRequest.URL is required")
+	}
+	var out MapResponse
+	if err := c.Do(ctx, http.MethodPost, "/v1/map", req, &out, opts...); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// SearchRequest searches the web. Only Query is required.
+type SearchRequest struct {
+	Query string `json:"query"`
+	// Limit is 1 to 20 results (default 5).
+	Limit int `json:"limit,omitempty"`
+	// Country defaults to "US".
+	Country        string   `json:"country,omitempty"`
+	Language       string   `json:"language,omitempty"`
+	IncludeDomains []string `json:"include_domains,omitempty"`
+	ExcludeDomains []string `json:"exclude_domains,omitempty"`
+	// Freshness is "day", "week", "month" or "year".
+	Freshness string `json:"freshness,omitempty"`
+	// Category is "news", "research", "developer" or "pdf".
+	Category        string `json:"category,omitempty"`
+	MaxSnippetChars int    `json:"max_snippet_chars,omitempty"`
+	MaxAgeSec       *int   `json:"max_age_sec,omitempty"`
+	ZDR             bool   `json:"zdr,omitempty"`
+	// ScrapeOptions also reads each result page.
+	ScrapeOptions *SearchScrapeOptions `json:"scrape_options,omitempty"`
+}
+
+// SearchScrapeOptions reads each search result page.
+type SearchScrapeOptions struct {
+	Formats         []ScrapeFormat    `json:"formats,omitempty"`
+	OnlyMainContent *bool             `json:"only_main_content,omitempty"`
+	Parse           map[string]string `json:"parse,omitempty"`
+}
+
+// SearchResponse is the ranked results of a search.
+type SearchResponse struct {
+	Data SearchData `json:"data"`
+	Meta SearchMeta `json:"meta"`
+}
+
+// SearchData is the query and its results.
+type SearchData struct {
+	Query   string         `json:"query"`
+	Results []SearchResult `json:"results"`
+}
+
+// SearchResult is one hit. Snippets come from a search index and can be days
+// or months old: read the page with Scrape for current facts.
+type SearchResult struct {
+	Position    int    `json:"position"`
+	Title       string `json:"title"`
+	URL         string `json:"url"`
+	Snippet     string `json:"snippet"`
+	PublishedAt string `json:"published_at,omitempty"`
+	Domain      string `json:"domain"`
+	// Scrape is the page content when SearchRequest.ScrapeOptions was set.
+	Scrape *ScrapeData `json:"scrape,omitempty"`
+}
+
+// SearchMeta describes a search call.
+type SearchMeta struct {
+	RequestID        string    `json:"request_id"`
+	Provider         string    `json:"provider"`
+	FetchedAt        time.Time `json:"fetched_at"`
+	Cached           bool      `json:"cached"`
+	Country          string    `json:"country"`
+	CreditsUsed      int       `json:"credits_used"`
+	CreditsRemaining *int      `json:"credits_remaining,omitempty"`
+	DurationMS       int       `json:"duration_ms"`
+}
+
+// Search finds pages on the web. Accepts [WithIdempotencyKey].
+func (c *Client) Search(ctx context.Context, req *SearchRequest, opts ...RequestOption) (*SearchResponse, error) {
+	if req == nil || req.Query == "" {
+		return nil, errors.New("gainflow: SearchRequest.Query is required")
+	}
+	var out SearchResponse
+	if err := c.Do(ctx, http.MethodPost, "/v1/search", req, &out, opts...); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}

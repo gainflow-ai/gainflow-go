@@ -1,0 +1,222 @@
+package gainflow
+
+// BrandProfile is a brand kit: name, logos, colors, fonts, styleguide, company
+// facts, social links, contact details and, when asked for, a KYB audit.
+// Text fields the API leaves null decode to an empty string.
+type BrandProfile struct {
+	Domain         string            `json:"domain"`
+	URL            string            `json:"url"`
+	Name           string            `json:"name"`
+	Slogan         string            `json:"slogan,omitempty"`
+	InlineSVG      string            `json:"inline_svg,omitempty"`
+	InlineSVGColor string            `json:"inline_svg_color,omitempty"`
+	Description    string            `json:"description"`
+	Language       string            `json:"language"`
+	Logos          []BrandLogo       `json:"logos"`
+	Assets         *BrandAssets      `json:"assets,omitempty"`
+	Colors         []BrandColor      `json:"colors"`
+	Fonts          []BrandFont       `json:"fonts"`
+	Styleguide     *BrandStyleguide  `json:"styleguide,omitempty"`
+	Company        *BrandCompany     `json:"company,omitempty"`
+	SocialLinks    map[string]string `json:"social_links"`
+	Contact        BrandContact      `json:"contact"`
+	// KYB is set when the lookup included IncludeKYB.
+	KYB *KYBAudit `json:"kyb,omitempty"`
+}
+
+// BrandLogo is a logo, icon or social image found on the site.
+type BrandLogo struct {
+	URL string `json:"url"`
+	// Type is "logo", "icon" or "og_image".
+	Type string `json:"type"`
+	Alt  string `json:"alt,omitempty"`
+}
+
+// BrandAssets are ready-to-use image URLs for the brand.
+type BrandAssets struct {
+	LogoURL       string `json:"logo_url"`
+	LogoCDNURL    string `json:"logo_cdn_url,omitempty"`
+	IconURL       string `json:"icon_url"`
+	BannerURL     string `json:"banner_url"`
+	LettermarkSVG string `json:"lettermark_svg"`
+}
+
+// BrandColor is a brand color in three notations.
+type BrandColor struct {
+	Hex   string `json:"hex"`
+	RGB   string `json:"rgb,omitempty"`
+	OKLCH string `json:"oklch,omitempty"`
+	// Role is "primary", "accent", "background" or "detected".
+	Role string `json:"role,omitempty"`
+}
+
+// BrandFont is a font family the site uses.
+type BrandFont struct {
+	Family string `json:"family"`
+	// Source is "google_fonts" or "css".
+	Source string `json:"source,omitempty"`
+}
+
+// BrandStyleguide is how the site looks: theme, colors by role, fonts, shapes.
+type BrandStyleguide struct {
+	// ThemeMode is "dark_first" or "light_first".
+	ThemeMode          string            `json:"theme_mode"`
+	ColorsByRole       BrandColorsByRole `json:"colors_by_role"`
+	FontStylesheetURLs []string          `json:"font_stylesheet_urls"`
+	BorderRadius       string            `json:"border_radius"`
+	// ButtonShape is "pill", "rounded" or "sharp".
+	ButtonShape string `json:"button_shape"`
+}
+
+// BrandColorsByRole maps UI roles to hex colors.
+type BrandColorsByRole struct {
+	Background string `json:"background"`
+	Text       string `json:"text"`
+	Primary    string `json:"primary"`
+	Accent     string `json:"accent"`
+	ButtonBg   string `json:"button_bg"`
+	ButtonText string `json:"button_text"`
+}
+
+// BrandCompany is what the site says about the company.
+type BrandCompany struct {
+	LegalName   string `json:"legal_name"`
+	FoundedYear *int   `json:"founded_year"`
+	City        string `json:"city"`
+	Country     string `json:"country"`
+}
+
+// BrandContact lists public e-mail addresses and phone numbers.
+type BrandContact struct {
+	Emails []string `json:"emails"`
+	Phones []string `json:"phones"`
+}
+
+// KYBAudit is a know-your-business review of the site: business model,
+// industry codes (NAICS, SIC, MCC), policies, legal entity and risk signals.
+type KYBAudit struct {
+	// BusinessModel is "SaaS", "B2B", "B2C", "B2B2C", "Marketplace", "Agency"
+	// or "NonProfit".
+	BusinessModel       string            `json:"business_model"`
+	NAICS2022           KYBCode           `json:"naics_2022"`
+	PKD2025             KYBCode           `json:"pkd_2025"`
+	SIC                 KYBCode           `json:"sic"`
+	MCC                 KYBMCC            `json:"mcc"`
+	ProductsAndServices []string          `json:"products_and_services"`
+	Compliance          KYBCompliance     `json:"compliance"`
+	Evidence            KYBEvidence       `json:"evidence"`
+	Entity              *KYBEntity        `json:"entity,omitempty"`
+	Policies            *KYBPolicies      `json:"policies,omitempty"`
+	Underwriting        *KYBUnderwriting  `json:"underwriting,omitempty"`
+	PagesAnalyzed       []KYBAnalyzedPage `json:"pages_analyzed,omitempty"`
+	AuditedAt           string            `json:"audited_at,omitempty"`
+}
+
+// KYBCode is an industry classification code and its title.
+type KYBCode struct {
+	Code  string `json:"code"`
+	Title string `json:"title"`
+}
+
+// KYBMCC is the card network merchant category code and its risk tier.
+type KYBMCC struct {
+	Code  string `json:"code"`
+	Title string `json:"title"`
+	// RiskTier is "standard", "elevated" or "restricted".
+	RiskTier string `json:"risk_tier"`
+}
+
+// KYBCompliance lists the legal pages found and any restricted activity.
+type KYBCompliance struct {
+	HasTermsOfService bool                `json:"has_terms_of_service"`
+	TermsOfServiceURL string              `json:"terms_of_service_url"`
+	HasRefundPolicy   bool                `json:"has_refund_policy"`
+	RefundPolicyURL   string              `json:"refund_policy_url"`
+	HasPrivacyPolicy  bool                `json:"has_privacy_policy"`
+	PrivacyPolicyURL  string              `json:"privacy_policy_url"`
+	FooterLegalEntity string              `json:"footer_legal_entity"`
+	RestrictedFlags   []KYBRestrictedFlag `json:"restricted_flags"`
+}
+
+// KYBRestrictedFlag is a restricted or elevated-risk activity seen on the site.
+type KYBRestrictedFlag struct {
+	Category string `json:"category"`
+	// Severity is "elevated" or "restricted".
+	Severity  string `json:"severity"`
+	Reason    string `json:"reason"`
+	SourceURL string `json:"source_url"`
+}
+
+// KYBEvidence is the quote the classification rests on.
+type KYBEvidence struct {
+	EvidenceURL   string  `json:"evidence_url"`
+	EvidenceQuote string  `json:"evidence_quote"`
+	QuoteVerified bool    `json:"quote_verified"`
+	Confidence    float64 `json:"confidence"`
+	Rationale     string  `json:"rationale"`
+}
+
+// KYBEntity is the legal entity behind the site.
+type KYBEntity struct {
+	LegalName           string                  `json:"legal_name"`
+	LegalNameSourceURL  string                  `json:"legal_name_source_url"`
+	RegistrationNumbers []KYBRegistrationNumber `json:"registration_numbers"`
+	RegisteredAddress   string                  `json:"registered_address"`
+	OperatingCountry    string                  `json:"operating_country"`
+}
+
+// KYBRegistrationNumber is a company or tax number found on the site.
+type KYBRegistrationNumber struct {
+	// Type is "NIP", "KRS", "REGON", "EU_VAT", "DE_HRB", "UK_COMPANY_NO",
+	// "US_NMLS" or "UK_FCA".
+	Type      string `json:"type"`
+	Value     string `json:"value"`
+	SourceURL string `json:"source_url"`
+}
+
+// KYBPolicies says which policies were read and what they contain.
+type KYBPolicies struct {
+	TermsVerified            bool     `json:"terms_verified"`
+	PrivacyVerified          bool     `json:"privacy_verified"`
+	RefundVerified           bool     `json:"refund_verified"`
+	RefundSummary            string   `json:"refund_summary"`
+	ShippingPolicyURL        string   `json:"shipping_policy_url"`
+	ImpressumURL             string   `json:"impressum_url"`
+	ContactURL               string   `json:"contact_url"`
+	SupportEmail             string   `json:"support_email"`
+	SupportPhone             string   `json:"support_phone"`
+	PricingURL               string   `json:"pricing_url"`
+	CurrenciesDetected       []string `json:"currencies_detected"`
+	RecurringBillingDetected bool     `json:"recurring_billing_detected"`
+}
+
+// KYBUnderwriting is a readiness verdict with its red flags and good signals.
+type KYBUnderwriting struct {
+	// Readiness is "pass", "review" or "fail".
+	Readiness           string       `json:"readiness"`
+	RiskScore           int          `json:"risk_score"`
+	IsUnderConstruction bool         `json:"is_under_construction"`
+	HasSSL              bool         `json:"has_ssl"`
+	InternalLinksCount  int          `json:"internal_links_count"`
+	RedFlags            []KYBRedFlag `json:"red_flags"`
+	PositiveSignals     []string     `json:"positive_signals"`
+}
+
+// KYBRedFlag is a risk signal found during the audit.
+type KYBRedFlag struct {
+	Code string `json:"code"`
+	// Severity is "info", "warning" or "high".
+	Severity  string `json:"severity"`
+	Message   string `json:"message"`
+	SourceURL string `json:"source_url,omitempty"`
+}
+
+// KYBAnalyzedPage is a page the audit read.
+type KYBAnalyzedPage struct {
+	URL string `json:"url"`
+	// Role is "homepage", "terms", "privacy", "refund", "about", "pricing",
+	// "contact" or "impressum".
+	Role       string `json:"role"`
+	StatusCode int    `json:"status_code"`
+	Chars      int    `json:"chars"`
+}

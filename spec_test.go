@@ -1,0 +1,284 @@
+package gainflow
+
+import (
+	"encoding/json"
+	"os"
+	"reflect"
+	"sort"
+	"strings"
+	"testing"
+	"time"
+)
+
+// The types in this package are written by hand. This test keeps them honest
+// against the published OpenAPI document (testdata/openapi.json, refreshed by
+// `make spec` and checked daily by the spec-drift workflow):
+//
+//   - every JSON field of a Go type exists in its schema,
+//   - every time.Time field is a date-time in the schema,
+//   - every schema property has a Go field, unless listed in omittedFields.
+var specTypes = []struct {
+	value  any
+	schema string
+}{
+	{ScrapeRequest{}, "ScrapeRequest"},
+	{ExtractOptions{}, "ScrapeExtractOptions"},
+	{ScrapeAction{}, "ScrapeAction"},
+	{ScrapeData{}, "ScrapeResponse/properties/data"},
+	{ScrapeMeta{}, "ScrapeResponse/properties/meta"},
+	{PageMetadata{}, "PageMetadata"},
+	{LinkItem{}, "LinkItem"},
+	{ImageItem{}, "ImageItem"},
+	{CreditsBreakdown{}, "CreditsBreakdown"},
+	{MapRequest{}, "MapRequest"},
+	{MapData{}, "MapResponse/properties/data"},
+	{CallMeta{}, "MapResponse/properties/meta"},
+	{SearchRequest{}, "SearchRequest"},
+	{SearchScrapeOptions{}, "SearchRequest/properties/scrape_options"},
+	{SearchData{}, "SearchResponse/properties/data"},
+	{SearchMeta{}, "SearchResponse/properties/meta"},
+	{SearchResult{}, "SearchResultItem"},
+	{BrandLookupRequest{}, "BrandLookupRequest"},
+	{BrandResponse{}, "BrandLookupResponse"},
+	{BrandMeta{}, "BrandLookupResponse/properties/meta"},
+	{BrandProfile{}, "BrandProfile"},
+	{BrandLogo{}, "BrandProfile/properties/logos/items"},
+	{BrandColor{}, "BrandProfile/properties/colors/items"},
+	{BrandFont{}, "BrandProfile/properties/fonts/items"},
+	{BrandContact{}, "BrandProfile/properties/contact"},
+	{BrandAssets{}, "BrandAssets"},
+	{BrandStyleguide{}, "BrandStyleguide"},
+	{BrandColorsByRole{}, "BrandStyleguide/properties/colors_by_role"},
+	{BrandCompany{}, "BrandCompanyInfo"},
+	{KYBAudit{}, "BrandKybAudit"},
+	{KYBCode{}, "BrandKybCodeTitle"},
+	{KYBMCC{}, "BrandKybAudit/properties/mcc"},
+	{KYBCompliance{}, "BrandKybAudit/properties/compliance"},
+	{KYBRestrictedFlag{}, "BrandKybAudit/properties/compliance/properties/restricted_flags/items"},
+	{KYBEvidence{}, "BrandKybAudit/properties/evidence"},
+	{KYBEntity{}, "BrandKybEntity"},
+	{KYBRegistrationNumber{}, "BrandKybRegistrationNumber"},
+	{KYBPolicies{}, "BrandKybPolicies"},
+	{KYBUnderwriting{}, "BrandKybUnderwriting"},
+	{KYBRedFlag{}, "BrandKybUnderwriting/properties/red_flags/items"},
+	{KYBAnalyzedPage{}, "BrandKybAnalyzedPage"},
+	{BrandBatchRequest{}, "BrandBatchRequest"},
+	{BrandBatchData{}, "BrandBatchResponse/properties/data"},
+	{BrandBatchItem{}, "BrandBatchResponse/properties/data/properties/items/items"},
+	{BrandItemError{}, "BrandBatchResponse/properties/data/properties/items/items/properties/error"},
+	{BrandBatchMeta{}, "BrandBatchResponse/properties/meta"},
+	{CreateCrawlRequest{}, "CreateCrawlRequest"},
+	{CrawlSummary{}, "CrawlSummary"},
+	{CrawlDetail{}, "CrawlDetail"},
+	{CrawlPage{}, "CrawlPageResult"},
+	{Page[CrawlSummary]{}, "CrawlPage"},
+	{CreateBatchRequest{}, "CreateBatchRequest"},
+	{BatchSummary{}, "BatchSummary"},
+	{BatchDetail{}, "BatchDetail"},
+	{BatchItem{}, "BatchItem"},
+	{Page[BatchSummary]{}, "BatchPage"},
+	{CreateMonitorRequest{}, "CreateMonitorRequest"},
+	{UpdateMonitorRequest{}, "UpdateMonitorRequest"},
+	{Monitor{}, "Monitor"},
+	{MonitorPart{}, "MonitorPart"},
+	{MonitorAlertMessage{}, "MonitorAlertMessage"},
+	{MonitorEvent{}, "MonitorEvent"},
+	{MonitorField{}, "MonitorField"},
+	{Page[Monitor]{}, "MonitorPage"},
+	{Page[MonitorEvent]{}, "MonitorEventPage"},
+	{MonitorTestAlert{}, "MonitorTestAlertResponse"},
+	{AccountBalance{}, "AccountBalance"},
+	{AccountCapabilities{}, "AccountCapabilities"},
+	{UsageEntry{}, "UsageEntry"},
+	{Page[UsageEntry]{}, "AccountUsagePage"},
+	{RequestResult{}, "RequestResult"},
+	{RequestResultError{}, "RequestResultError"},
+	{Webhook{}, "WebhookSummary"},
+	{CreatedWebhook{}, "CreatedWebhook"},
+	{CreateWebhookRequest{}, "CreateWebhookRequest"},
+	{WebhookDelivery{}, "WebhookDelivery"},
+	{Page[Webhook]{}, "WebhookPage"},
+	{Page[WebhookDelivery]{}, "WebhookDeliveryPage"},
+	{BillingPrices{}, "BillingPricing"},
+	{BillingPlan{}, "BillingPlan"},
+	{BillingPack{}, "BillingPack"},
+	{BillingSummary{}, "BillingSummary"},
+	{BillingBalance{}, "BillingBalance"},
+	{BillingSubscription{}, "BillingSubscription"},
+	{BillingUsage{}, "BillingUsageSummary"},
+	{BillingTopup{}, "BillingTopupItem"},
+	{problemBody{}, "ProblemDetails"},
+}
+
+// omittedFields are schema properties this SDK leaves out on purpose: request
+// routing is chosen automatically, so its knobs and reports are not exposed.
+var omittedFields = map[string]bool{
+	"proxy": true, "proxy_mode": true, "proxy_tier": true,
+	"stealth": true, "stealth_used": true, "stealth_recommended": true, "stealth_limit": true,
+}
+
+type openAPI struct {
+	Components struct {
+		Schemas map[string]json.RawMessage `json:"schemas"`
+	} `json:"components"`
+}
+
+type schemaNode struct {
+	Ref        string                     `json:"$ref"`
+	Type       json.RawMessage            `json:"type"`
+	Format     string                     `json:"format"`
+	Properties map[string]json.RawMessage `json:"properties"`
+	Items      json.RawMessage            `json:"items"`
+	AllOf      []json.RawMessage          `json:"allOf"`
+	OneOf      []json.RawMessage          `json:"oneOf"`
+	AnyOf      []json.RawMessage          `json:"anyOf"`
+}
+
+func loadSpec(t *testing.T) *openAPI {
+	t.Helper()
+	path := os.Getenv("GAINFLOW_SPEC_FILE")
+	if path == "" {
+		path = "testdata/openapi.json"
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read spec: %v", err)
+	}
+	var doc openAPI
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		t.Fatalf("parse spec: %v", err)
+	}
+	return &doc
+}
+
+// resolve follows $ref and folds allOf, oneOf and anyOf into one node whose
+// properties are the union of the object branches.
+func (doc *openAPI) resolve(t *testing.T, raw json.RawMessage) schemaNode {
+	t.Helper()
+	var n schemaNode
+	if err := json.Unmarshal(raw, &n); err != nil {
+		t.Fatalf("parse schema: %v", err)
+	}
+	if n.Ref != "" {
+		name := strings.TrimPrefix(n.Ref, "#/components/schemas/")
+		ref, ok := doc.Components.Schemas[name]
+		if !ok {
+			t.Fatalf("missing schema %s", name)
+		}
+		return doc.resolve(t, ref)
+	}
+	branches := append(append(append([]json.RawMessage{}, n.AllOf...), n.OneOf...), n.AnyOf...)
+	for _, b := range branches {
+		sub := doc.resolve(t, b)
+		if n.Properties == nil && sub.Properties != nil {
+			n.Properties = map[string]json.RawMessage{}
+		}
+		for k, v := range sub.Properties {
+			n.Properties[k] = v
+		}
+		if n.Items == nil {
+			n.Items = sub.Items
+		}
+	}
+	return n
+}
+
+func (doc *openAPI) lookup(t *testing.T, path string) schemaNode {
+	t.Helper()
+	parts := strings.Split(path, "/")
+	raw, ok := doc.Components.Schemas[parts[0]]
+	if !ok {
+		t.Fatalf("missing schema %s", parts[0])
+	}
+	n := doc.resolve(t, raw)
+	for i := 1; i < len(parts); i++ {
+		switch parts[i] {
+		case "properties":
+			i++
+			prop, ok := n.Properties[parts[i]]
+			if !ok {
+				t.Fatalf("%s: no property %s", path, parts[i])
+			}
+			n = doc.resolve(t, prop)
+		case "items":
+			n = doc.resolve(t, n.Items)
+		default:
+			t.Fatalf("%s: bad segment %s", path, parts[i])
+		}
+	}
+	return n
+}
+
+var timeType = reflect.TypeOf(time.Time{})
+
+// jsonFields lists a struct's JSON fields, flattening embedded structs.
+func jsonFields(typ reflect.Type) map[string]reflect.StructField {
+	out := map[string]reflect.StructField{}
+	for i := 0; i < typ.NumField(); i++ {
+		f := typ.Field(i)
+		tag := f.Tag.Get("json")
+		if f.Anonymous && tag == "" {
+			for k, v := range jsonFields(f.Type) {
+				out[k] = v
+			}
+			continue
+		}
+		name, _, _ := strings.Cut(tag, ",")
+		if name == "-" || !f.IsExported() {
+			continue
+		}
+		if name == "" {
+			name = f.Name
+		}
+		out[name] = f
+	}
+	return out
+}
+
+func (doc *openAPI) checkType(t *testing.T, typ reflect.Type, path string) {
+	t.Helper()
+	node := doc.lookup(t, path)
+	fields := jsonFields(typ)
+	for name, f := range fields {
+		raw, ok := node.Properties[name]
+		if !ok {
+			t.Errorf("%s.%s: field %q is not in schema %s", typ.Name(), f.Name, name, path)
+			continue
+		}
+		prop := doc.resolve(t, raw)
+		ft := f.Type
+		for ft.Kind() == reflect.Pointer || ft.Kind() == reflect.Slice {
+			ft = ft.Elem()
+		}
+		if ft == timeType && prop.Format != "date-time" {
+			t.Errorf("%s.%s: time.Time but schema %s/%s is not date-time", typ.Name(), f.Name, path, name)
+		}
+		if ft.Kind() == reflect.Struct && ft.Name() == "" {
+			sub := path + "/properties/" + name
+			if f.Type.Kind() == reflect.Slice {
+				sub += "/items"
+			}
+			doc.checkType(t, ft, sub)
+		}
+	}
+	var missing []string
+	for name := range node.Properties {
+		if _, ok := fields[name]; !ok && !omittedFields[name] {
+			missing = append(missing, name)
+		}
+	}
+	sort.Strings(missing)
+	for _, name := range missing {
+		t.Errorf("%s: schema %s has property %q with no Go field", typ.Name(), path, name)
+	}
+}
+
+func TestTypesMatchOpenAPI(t *testing.T) {
+	doc := loadSpec(t)
+	for _, st := range specTypes {
+		typ := reflect.TypeOf(st.value)
+		t.Run(st.schema, func(t *testing.T) {
+			doc.checkType(t, typ, st.schema)
+		})
+	}
+}

@@ -1,0 +1,26 @@
+name: Spec drift
+
+# Checks the SDK's types against the live OpenAPI document every day, so a new
+# or renamed API field shows up as a failed run instead of a silent gap.
+on:
+  schedule:
+    - cron: "17 7 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  drift:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+      - name: Download the live spec
+        run: curl -fsSL https://api.gainflow.ai/openapi.json -o "$RUNNER_TEMP/openapi.json"
+      - name: Compare types
+        env:
+          GAINFLOW_SPEC_FILE: ${{ runner.temp }}/openapi.json
+        run: go test -count=1 -run TestTypesMatchOpenAPI -v ./...

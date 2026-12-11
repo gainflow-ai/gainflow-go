@@ -1,0 +1,237 @@
+# Gainflow Go SDK
+
+[![Go Reference](https://pkg.go.dev/badge/github.com/gainflow-ai/gainflow-go.svg)](https://pkg.go.dev/github.com/gainflow-ai/gainflow-go)
+[![CI](https://github.com/gainflow-ai/gainflow-go/actions/workflows/ci.yml/badge.svg)](https://github.com/gainflow-ai/gainflow-go/actions/workflows/ci.yml)
+
+The official Go client for the [Gainflow API](https://docs.gainflow.ai): read any public web page as clean Markdown or JSON, search the web, map and crawl sites, read thousands of URLs in a batch, look up brand kits with KYB audits, and watch pages for changes.
+
+- One `*gainflow.Client`, safe for concurrent use, with every method taking a `context.Context` first.
+- Reads `GAINFLOW_API_KEY` from the environment.
+- Retries transient failures (408, 429, 502, 503, 504 and network errors) with exponential backoff.
+- Returns one typed error, `*gainflow.Error`, with the status, code and request ID.
+- No dependencies outside the Go standard library. Go 1.22 or newer.
+
+## Install
+
+```bash
+go get github.com/gainflow-ai/gainflow-go
+```
+
+Create an API key in the [Gainflow console](https://app.gainflow.ai/api-keys) and export it:
+
+```bash
+export GAINFLOW_API_KEY="gf_live_..."
+```
+
+## First call
+
+```go
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+
+	gainflow "github.com/gainflow-ai/gainflow-go"
+)
+
+func main() {
+	gf, err := gainflow.NewClient() // reads GAINFLOW_API_KEY
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	page, err := gf.Scrape(context.Background(), &gainflow.ScrapeRequest{
+		URL:   "https://gainflow.ai/pricing",
+		Parse: map[string]string{"plans": "h3"},
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(page.Data.Title)
+	fmt.Println(page.Data.Parsed["plans"], page.Meta.CreditsUsed)
+}
+```
+
+## Client options
+
+```go
+gf, err := gainflow.NewClient(
+	gainflow.WithAPIKey("gf_live_..."),               // default: GAINFLOW_API_KEY
+	gainflow.WithBaseURL("https://api.gainflow.ai"),  // default: GAINFLOW_BASE_URL
+	gainflow.WithTimeout(65*time.Second),             // per attempt
+	gainflow.WithMaxRetries(2),                       // 0 to 5
+	gainflow.WithHTTPClient(&http.Client{}),          // bring your own client
+	gainflow.WithUserAgent("my-app/1.0"),
+)
+```
+
+Limit a whole call, retries included, with a context deadline.
+
+## Methods
+
+Request structs use the API's field names in Go style (`OnlyMainContent` for `only_main_content`). Optional fields whose zero value means something are pointers: `MaxAgeSec: gainflow.Ptr(0)` asks for a fresh copy of the page.
+
+```go
+// Read the web
+gf.Scrape(ctx, &gainflow.ScrapeRequest{URL: url, Formats: []gainflow.ScrapeFormat{gainflow.FormatMarkdown}})
+gf.Map(ctx, &gainflow.MapRequest{URL: "https://docs.gainflow.ai", Search: "pricing"})
+gf.Search(ctx, &gainflow.SearchRequest{Query: "web data API", Limit: 5, Freshness: "week"})
+
+// Brands and KYB
+gf.Brands.Get(ctx, "stripe.com", &gainflow.BrandParams{Include: []gainflow.BrandInclude{gainflow.IncludeStyleguide, gainflow.IncludeKYB}})
+gf.Brands.Lookup(ctx, &gainflow.BrandLookupRequest{Email: "jane@linear.app"})
+gf.Brands.Batch(ctx, &gainflow.BrandBatchRequest{Domains: []string{"stripe.com", "linear.app"}})
+gf.Brands.DesignMD(ctx, "linear.app", nil) // DESIGN.md as a string
+gainflow.LogoURL("stripe.com", &gainflow.LogoOptions{Size: 128, Format: "png"})
+
+// Crawls and batches
+gf.Crawls.Create(ctx, &gainflow.CreateCrawlRequest{URL: "https://docs.gainflow.ai", MaxPages: 50})
+gf.Crawls.Get(ctx, id, &gainflow.ListParams{Limit: 100})
+gf.Crawls.List(ctx, nil)
+gf.Crawls.Cancel(ctx, id)
+gf.Batches.Create(ctx, &gainflow.CreateBatchRequest{URLs: urls})
+gf.Batches.Get(ctx, id, nil)
+
+// Monitors and webhooks
+gf.Monitors.Create(ctx, &gainflow.CreateMonitorRequest{URL: url, IntervalSec: 3600})
+gf.Monitors.Update(ctx, id, &gainflow.UpdateMonitorRequest{Status: gainflow.MonitorPaused})
+gf.Monitors.Run(ctx, id)
+gf.Monitors.Events(ctx, id, nil)
+gf.Monitors.TestAlert(ctx, id, destinationID) // costs nothing
+gf.Monitors.Delete(ctx, id)
+gf.Webhooks.Create(ctx, &gainflow.CreateWebhookRequest{URL: hookURL, Events: []gainflow.WebhookEventType{gainflow.EventMonitorChanged}})
+
+// Account
+gf.Account.Balance(ctx)
+gf.Account.Usage(ctx, &gainflow.ListParams{Limit: 100})
+gf.Results.Get(ctx, requestID)
+gf.Billing.Prices(ctx)
+```
+
+Full reference with examples: [pkg.go.dev/github.com/gainflow-ai/gainflow-go](https://pkg.go.dev/github.com/gainflow-ai/gainflow-go).
+
+## Brand lookup with KYB
+
+```go
+brand, err := gf.Brands.Get(ctx, "stripe.com", &gainflow.BrandParams{
+	Include: []gainflow.BrandInclude{gainflow.IncludeStyleguide, gainflow.IncludeKYB},
+})
+if err != nil {
+	log.Fatal(err)
+}
+fmt.Println(brand.Data.Name, brand.Data.Colors[0].Hex)
+fmt.Println(brand.Data.KYB.MCC.Code, brand.Data.KYB.MCC.RiskTier, brand.Data.KYB.NAICS2022.Code)
+```
+
+A lookup costs 5 credits with the KYB audit included, and a lookup whose site cannot be read costs nothing. `LogoURL` builds an image URL on `img.gainflow.ai` without a request or an API key.
+
+## Crawls and batches
+
+Crawls and batches run in the background. Poll until the status is done, or pass a `WebhookID`:
+
+```go
+crawl, err := gf.Crawls.Create(ctx, &gainflow.CreateCrawlRequest{URL: "https://docs.gainflow.ai", MaxPages: 50})
+if err != nil {
+	log.Fatal(err)
+}
+for {
+	detail, err := gf.Crawls.Get(ctx, crawl.ID, &gainflow.ListParams{Limit: 100})
+	if err != nil {
+		log.Fatal(err)
+	}
+	if detail.Status.Done() {
+		for _, p := range detail.Pages {
+			fmt.Println(p.URL, len(p.Result.Markdown))
+		}
+		break
+	}
+	time.Sleep(3 * time.Second)
+}
+```
+
+## Pagination
+
+List methods take `*gainflow.ListParams` and return a `*gainflow.Page[T]` with `Data`, `HasMore` and `NextCursor`:
+
+```go
+params := &gainflow.ListParams{Limit: 100}
+for {
+	page, err := gf.Account.Usage(ctx, params)
+	if err != nil {
+		log.Fatal(err)
+	}
+	for _, row := range page.Data {
+		fmt.Println(row.EntryType, row.Credits, row.Target)
+	}
+	if !page.HasMore {
+		break
+	}
+	params.Cursor = page.NextCursor
+}
+```
+
+## Idempotency
+
+Paid calls accept an idempotency key, so retrying one never charges twice:
+
+```go
+gf.Scrape(ctx, &gainflow.ScrapeRequest{URL: "https://gainflow.ai/pricing"}, gainflow.WithIdempotencyKey("job-4821"))
+```
+
+## Errors
+
+Any non-2xx answer is a `*gainflow.Error`:
+
+```go
+_, err := gf.Scrape(ctx, &gainflow.ScrapeRequest{URL: "https://gainflow.ai/pricing"})
+var apiErr *gainflow.Error
+if errors.As(err, &apiErr) {
+	fmt.Println(apiErr.StatusCode, apiErr.Code, apiErr.RequestID, apiErr.Detail, apiErr.RetryAfter)
+	if apiErr.Code == gainflow.CodeInsufficientCredit {
+		// top up in the console, then retry
+	}
+}
+```
+
+`gainflow.IsCode(err, gainflow.CodeRateLimited)` is a shorter check.
+
+## Webhooks
+
+Verify each delivery against the secret returned once by `Webhooks.Create`:
+
+```go
+body, _ := io.ReadAll(r.Body)
+err := gainflow.VerifyWebhookSignature(body, r.Header.Get(gainflow.SignatureHeader), secret, 0)
+```
+
+## Any other endpoint
+
+`Do` sends any call with the client's key, retries and error handling:
+
+```go
+var estimate map[string]any
+err := gf.Do(ctx, http.MethodGet, "/v1/scrape/estimate?url=https://gainflow.ai/pricing", nil, &estimate)
+```
+
+## Development
+
+```bash
+make test   # go vet and go test -race
+make lint   # staticcheck and golangci-lint
+make spec   # refresh testdata/openapi.json and check the types against it
+GAINFLOW_LIVE_API_KEY=gf_live_... make live   # smoke test against production, about 13 credits
+```
+
+The types are written by hand and checked against the published [OpenAPI document](https://api.gainflow.ai/openapi.json) by `TestTypesMatchOpenAPI`; a daily workflow runs the same check against the live document.
+
+## Links
+
+- Docs: [docs.gainflow.ai/sdks/go](https://docs.gainflow.ai/sdks/go)
+- API reference: [docs.gainflow.ai/api-reference](https://docs.gainflow.ai/api-reference/introduction)
+- Other SDKs: [TypeScript](https://www.npmjs.com/package/gainflow-ai), [Python](https://pypi.org/project/gainflow/)
+
+## License
+
+[MIT](LICENSE)
