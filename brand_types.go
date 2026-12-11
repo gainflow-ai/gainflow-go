@@ -110,6 +110,64 @@ type KYBAudit struct {
 	Underwriting        *KYBUnderwriting  `json:"underwriting,omitempty"`
 	PagesAnalyzed       []KYBAnalyzedPage `json:"pages_analyzed,omitempty"`
 	AuditedAt           string            `json:"audited_at,omitempty"`
+	// DomainRegistration is the domain's public RDAP record.
+	DomainRegistration *KYBDomainRegistration `json:"domain_registration,omitempty"`
+	// RegistryVerification lists matches in official company registries
+	// (SEC EDGAR, GLEIF LEI, UK Companies House, PL KRS, PL VAT).
+	RegistryVerification []KYBRegistryRecord `json:"registry_verification,omitempty"`
+	// SanctionsScreening checks the entity, its aliases and the domain against
+	// the OFAC and UN sanctions lists.
+	SanctionsScreening *KYBSanctionsScreening `json:"sanctions_screening,omitempty"`
+}
+
+// KYBDomainRegistration is the domain's registration age, registrar and status.
+// Dates are RFC 3339 strings as the registry publishes them.
+type KYBDomainRegistration struct {
+	Domain        string   `json:"domain"`
+	RegisteredAt  string   `json:"registered_at"`
+	ExpiresAt     string   `json:"expires_at"`
+	DomainAgeDays *int     `json:"domain_age_days"`
+	Registrar     string   `json:"registrar"`
+	DNSSECSigned  *bool    `json:"dnssec_signed"`
+	Statuses      []string `json:"statuses"`
+	SourceURL     string   `json:"source_url"`
+}
+
+// KYBRegistryRecord is a company found in an official registry.
+type KYBRegistryRecord struct {
+	// Registry is "pl_krs", "pl_vat_mf", "sec_edgar", "gleif_lei" or
+	// "uk_companies_house".
+	Registry          string   `json:"registry"`
+	EntityID          string   `json:"entity_id"`
+	LegalName         string   `json:"legal_name"`
+	Status            string   `json:"status"`
+	Jurisdiction      string   `json:"jurisdiction"`
+	IndustryCodes     []string `json:"industry_codes"`
+	RegisteredAddress string   `json:"registered_address"`
+	SourceURL         string   `json:"source_url"`
+	VerifiedAt        string   `json:"verified_at"`
+}
+
+// KYBSanctionsScreening is the result of screening against sanctions lists.
+type KYBSanctionsScreening struct {
+	// Status is "clear", "potential_match" or "unavailable".
+	Status       string           `json:"status"`
+	ListsChecked []string         `json:"lists_checked"`
+	QueryNames   []string         `json:"query_names"`
+	Matches      []SanctionsMatch `json:"matches"`
+	CheckedAt    string           `json:"checked_at"`
+}
+
+// SanctionsMatch is one sanctions list entry that matched.
+type SanctionsMatch struct {
+	// List is "ofac_sdn", "ofac_consolidated" or "un_consolidated".
+	List        string `json:"list"`
+	EntityID    string `json:"entity_id"`
+	MatchedName string `json:"matched_name"`
+	Program     string `json:"program"`
+	// MatchType is "exact_domain", "exact_entity" or "exact_alias".
+	MatchType string `json:"match_type"`
+	SourceURL string `json:"source_url"`
 }
 
 // KYBCode is an industry classification code and its title.
@@ -145,6 +203,8 @@ type KYBRestrictedFlag struct {
 	Severity  string `json:"severity"`
 	Reason    string `json:"reason"`
 	SourceURL string `json:"source_url"`
+	// Evidence is the excerpt that supports the flag.
+	Evidence string `json:"evidence,omitempty"`
 }
 
 // KYBEvidence is the quote the classification rests on.
@@ -209,6 +269,9 @@ type KYBRedFlag struct {
 	Severity  string `json:"severity"`
 	Message   string `json:"message"`
 	SourceURL string `json:"source_url,omitempty"`
+	// Evidence is the excerpt, registration record, page list or sanctions
+	// record that supports the flag.
+	Evidence string `json:"evidence,omitempty"`
 }
 
 // KYBAnalyzedPage is a page the audit read.

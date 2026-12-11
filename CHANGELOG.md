@@ -4,6 +4,15 @@ All notable changes to this module are listed here. The module follows
 [Semantic Versioning](https://semver.org); until 1.0 a minor version may change
 the API.
 
+## v0.1.1 - 2026-12-11
+
+- KYB audits now carry `DomainRegistration` (public RDAP record: registrar,
+  age, DNSSEC, statuses), `RegistryVerification` (matches in SEC EDGAR, GLEIF
+  LEI, UK Companies House, PL KRS and PL VAT) and `SanctionsScreening` (OFAC
+  and UN lists).
+- Red flags and restricted flags carry `Evidence`, the excerpt behind the flag.
+- `testdata/openapi.json` refreshed from the live API.
+
 ## v0.1.0 - 2026-12-11
 
 First release.
