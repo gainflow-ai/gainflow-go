@@ -3,7 +3,7 @@
 [![Go Reference](https://pkg.go.dev/badge/github.com/gainflow-ai/gainflow-go.svg)](https://pkg.go.dev/github.com/gainflow-ai/gainflow-go)
 [![CI](https://github.com/gainflow-ai/gainflow-go/actions/workflows/ci.yml/badge.svg)](https://github.com/gainflow-ai/gainflow-go/actions/workflows/ci.yml)
 
-The official Go client for the [Gainflow API](https://docs.gainflow.ai): read any public web page as clean Markdown or JSON, search the web, map and crawl sites, read thousands of URLs in a batch, look up brand kits with KYB audits, and watch pages for changes.
+The official Go client for the [Gainflow API](https://docs.gainflow.ai): read any public web page as clean Markdown or JSON, search the web, map and crawl sites, read thousands of URLs in a batch, look up brand kits with KYB audits, and watch pages for changes with alerts by webhook, e-mail, Slack or Telegram.
 
 - One `*gainflow.Client`, safe for concurrent use, with every method taking a `context.Context` first.
 - Reads `GAINFLOW_API_KEY` from the environment.
@@ -76,6 +76,8 @@ Request structs use the API's field names in Go style (`OnlyMainContent` for `on
 ```go
 // Read the web
 gf.Scrape(ctx, &gainflow.ScrapeRequest{URL: url, Formats: []gainflow.ScrapeFormat{gainflow.FormatMarkdown}})
+gf.EstimateScrape(ctx, "https://gainflow.ai/pricing", &gainflow.EstimateScrapeParams{Extract: true}) // costs nothing
+gf.EstimateScrapeBulk(ctx, &gainflow.BulkScrapeEstimateRequest{URLs: urls})
 gf.Map(ctx, &gainflow.MapRequest{URL: "https://docs.gainflow.ai", Search: "pricing"})
 gf.Search(ctx, &gainflow.SearchRequest{Query: "web data API", Limit: 5, Freshness: "week"})
 
@@ -94,18 +96,35 @@ gf.Crawls.Cancel(ctx, id)
 gf.Batches.Create(ctx, &gainflow.CreateBatchRequest{URLs: urls})
 gf.Batches.Get(ctx, id, nil)
 
-// Monitors and webhooks
-gf.Monitors.Create(ctx, &gainflow.CreateMonitorRequest{URL: url, IntervalSec: 3600})
+// Monitors
+gf.Monitors.Recipes(ctx)
+gf.Monitors.ResolveRecipe(ctx, "pricing-page", &gainflow.MonitorRecipeResolveRequest{Input: "gainflow.ai"})
+gf.Monitors.Preview(ctx, &gainflow.MonitorPreviewRequest{URL: "https://gainflow.ai/pricing"})
+gf.Monitors.Assist(ctx, &gainflow.MonitorAssistRequest{PreviewID: previewID, Messages: messages})
+gf.Monitors.Create(ctx, &gainflow.CreateMonitorRequest{URL: url, IntervalSec: 3600, DestinationIDs: []string{destinationID}})
 gf.Monitors.Update(ctx, id, &gainflow.UpdateMonitorRequest{Status: gainflow.MonitorPaused})
 gf.Monitors.Run(ctx, id)
 gf.Monitors.Events(ctx, id, nil)
 gf.Monitors.TestAlert(ctx, id, destinationID) // costs nothing
 gf.Monitors.Delete(ctx, id)
+
+// Where alerts go: webhooks, e-mail, Slack and Telegram
 gf.Webhooks.Create(ctx, &gainflow.CreateWebhookRequest{URL: hookURL, Events: []gainflow.WebhookEventType{gainflow.EventMonitorChanged}})
+gf.Destinations.Create(ctx, &gainflow.CreateDestinationRequest{Type: gainflow.DestinationTypeEmail, Address: address})
+gf.Destinations.Create(ctx, &gainflow.CreateDestinationRequest{Type: gainflow.DestinationTypeSlack, WebhookURL: slackURL, Label: "#alerts"})
+gf.TelegramLinks.Create(ctx) // then poll gf.TelegramLinks.Get(ctx, code)
+gf.Destinations.List(ctx, nil)
+gf.Destinations.Update(ctx, id, &gainflow.UpdateDestinationRequest{Alerts: []gainflow.AccountAlert{gainflow.AlertCreditsLow}})
+gf.Destinations.Test(ctx, id) // costs nothing
+gf.Destinations.ResendConfirmation(ctx, id)
+gf.Destinations.Deliveries(ctx, &gainflow.DestinationDeliveriesParams{DestinationID: id})
+gf.Destinations.Delete(ctx, id)
 
 // Account
 gf.Account.Balance(ctx)
 gf.Account.Usage(ctx, &gainflow.ListParams{Limit: 100})
+gf.Account.Alerts(ctx)
+gf.Account.UpdateAlerts(ctx, &gainflow.AccountAlertSettings{LowCreditsThreshold: 500})
 gf.Results.Get(ctx, requestID)
 gf.Billing.Prices(ctx)
 ```
@@ -211,8 +230,8 @@ err := gainflow.VerifyWebhookSignature(body, r.Header.Get(gainflow.SignatureHead
 `Do` sends any call with the client's key, retries and error handling:
 
 ```go
-var estimate map[string]any
-err := gf.Do(ctx, http.MethodGet, "/v1/scrape/estimate?url=https://gainflow.ai/pricing", nil, &estimate)
+var brand map[string]any
+err := gf.Do(ctx, http.MethodGet, "/v1/brands/stripe.com?include=kyb", nil, &brand)
 ```
 
 ## Development
@@ -224,7 +243,7 @@ make spec   # refresh testdata/openapi.json and check the types against it
 GAINFLOW_LIVE_API_KEY=gf_live_... make live   # smoke test against production, about 13 credits
 ```
 
-The types are written by hand and checked against the published [OpenAPI document](https://api.gainflow.ai/openapi.json) by `TestTypesMatchOpenAPI`; a daily workflow runs the same check against the live document.
+The types are written by hand and checked against the published [OpenAPI document](https://api.gainflow.ai/openapi.json) by `TestTypesMatchOpenAPI`, which also fails when the document has an operation no method wraps; a daily workflow runs the same check against the live document.
 
 ## Links
 

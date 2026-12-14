@@ -1,0 +1,308 @@
+package gainflow
+
+import (
+	"context"
+	"net/http"
+	"testing"
+)
+
+func TestEstimateScrape(t *testing.T) {
+	estimate := `{"domain":"gainflow.ai","known":true,"protected":false,"method":"http","recommended_proxy":"basic",
+		"estimated_credits":{"auto":1,"basic":1,"stealth":2},"max_credits":{"auto":2,"basic":1,"stealth":2},
+		"reason":null,"source":"learned","stealth_status":"unknown","stealth_last_failed_at":null}`
+	c, reqs, _ := fakeAPI(t, func(w http.ResponseWriter, r *http.Request, _ int) {
+		if r.Method == http.MethodPost {
+			writeJSON(w, 200, `{"total_urls":2,"domains":[`+estimate+`],
+				"totals":{"auto":{"estimated":2,"min":2,"max":4},"basic":{"estimated":2,"min":2,"max":2},"stealth":{"estimated":4,"min":4,"max":4}}}`)
+			return
+		}
+		writeJSON(w, 200, estimate)
+	})
+	ctx := context.Background()
+
+	one, err := c.EstimateScrape(ctx, "https://gainflow.ai/pricing", &EstimateScrapeParams{Extract: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if one.Domain != "gainflow.ai" || one.EstimatedCredits.Stealth != 2 || one.MaxCredits.Auto != 2 || one.Reason != "" || one.StealthLastFailedAt != nil {
+		t.Fatalf("estimate %+v", one)
+	}
+	get := (*reqs)[0]
+	if get.method != "GET" || get.path != "/v1/scrape/estimate" || get.query != "extract=true&url=https%3A%2F%2Fgainflow.ai%2Fpricing" || get.body != nil {
+		t.Fatalf("bad request %s %s?%s %v", get.method, get.path, get.query, get.body)
+	}
+	if _, err := c.EstimateScrape(ctx, "https://gainflow.ai/pricing", nil); err != nil || (*reqs)[1].query != "url=https%3A%2F%2Fgainflow.ai%2Fpricing" {
+		t.Fatalf("estimate without params: %v %q", err, (*reqs)[1].query)
+	}
+
+	bulk, err := c.EstimateScrapeBulk(ctx, &BulkScrapeEstimateRequest{URLs: []string{"https://gainflow.ai/pricing", "https://gainflow.ai/docs"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bulk.TotalURLs != 2 || len(bulk.Domains) != 1 || bulk.Totals.Auto.Max != 4 || bulk.Totals.Stealth.Estimated != 4 {
+		t.Fatalf("bulk %+v", bulk)
+	}
+	post := (*reqs)[2]
+	if post.method != "POST" || post.path != "/v1/scrape/estimate" || len(post.body) != 1 || len(post.body["urls"].([]any)) != 2 {
+		t.Fatalf("bad bulk request %s %s %v", post.method, post.path, post.body)
+	}
+}
+
+const destinationJSON = `{"id":"d 1","type":"slack","name":"#pricing-alerts","status":"active","alerts":["credits.low"],
+	"job_events":["monitor.changed","signals.matched"],"used_by":{"monitors":2,"crawls":0,"batches":1},"created_at":"2026-12-14T10:00:00Z",
+	"last_delivery_at":null,"last_delivery_status":null,"webhook":null,"telegram":null,"email":null,
+	"slack":{"label":null,"masked_url":"https://hooks.slack.com/services/T000/B000/****"}}`
+
+func TestDestinationsRoutes(t *testing.T) {
+	c, reqs, _ := fakeAPI(t, func(w http.ResponseWriter, r *http.Request, _ int) {
+		switch {
+		case r.URL.Path == "/v1/destination-deliveries":
+			writeJSON(w, 200, `{"data":[{"id":"del1","destination_id":"d 1","event":"test","status":"delivered","attempts":1,
+				"created_at":"2026-12-14T10:00:00Z","delivered_at":"2026-12-14T10:00:01Z","error":null}],"has_more":true,"next_cursor":"c2"}`)
+		case r.URL.Path == "/v1/destinations" && r.Method == http.MethodGet:
+			writeJSON(w, 200, `{"data":[`+destinationJSON+`],"has_more":false,"next_cursor":null}`)
+		case r.URL.Path == "/v1/destinations/d 1/test":
+			writeJSON(w, 200, `{"delivery_id":"del2"}`)
+		case r.URL.Path == "/v1/destinations/d 1/resend-confirmation":
+			writeJSON(w, 200, `{"delivery_id":"del3"}`)
+		case r.Method == http.MethodDelete:
+			writeJSON(w, 200, `{"deleted":true,"destination_id":"d 1"}`)
+		default:
+			writeJSON(w, 201, destinationJSON)
+		}
+	})
+	ctx := context.Background()
+
+	list, err := c.Destinations.List(ctx, &ListParams{Limit: 10, Cursor: "c1"})
+	if err != nil || len(list.Data) != 1 || list.Data[0].UsedBy.Monitors != 2 || list.Data[0].Slack == nil || list.Data[0].Email != nil {
+		t.Fatalf("list %+v %v", list, err)
+	}
+	if r := (*reqs)[0]; r.method != "GET" || r.path != "/v1/destinations" || r.query != "cursor=c1&limit=10" {
+		t.Fatalf("list request %+v", r)
+	}
+
+	d, err := c.Destinations.Create(ctx, &CreateDestinationRequest{
+		Type: DestinationTypeSlack, WebhookURL: "https://hooks.slack.com/services/T000/B000/XXXX", Label: "#pricing-alerts",
+		Alerts: []AccountAlert{AlertCreditsLow},
+	})
+	if err != nil || d.Type != DestinationTypeSlack || d.Slack.MaskedURL == "" || d.Slack.Label != "" || d.JobEvents[1] != EventSignalsMatched {
+		t.Fatalf("create %+v %v", d, err)
+	}
+	if r := (*reqs)[1]; r.method != "POST" || r.path != "/v1/destinations" || r.body["type"] != "slack" ||
+		r.body["webhook_url"] != "https://hooks.slack.com/services/T000/B000/XXXX" || r.body["label"] != "#pricing-alerts" || len(r.body) != 4 {
+		t.Fatalf("create request %+v", r)
+	}
+	if _, err := c.Destinations.Create(ctx, &CreateDestinationRequest{Type: DestinationTypeEmail, Address: "alerts@gainflow.ai"}); err != nil {
+		t.Fatal(err)
+	}
+	if b := (*reqs)[2].body; b["type"] != "email" || b["address"] != "alerts@gainflow.ai" || len(b) != 2 {
+		t.Fatalf("email body %v", b)
+	}
+
+	if _, err := c.Destinations.Update(ctx, "d 1", &UpdateDestinationRequest{Alerts: []AccountAlert{AlertCreditsDepleted, AlertPaymentFailed}}); err != nil {
+		t.Fatal(err)
+	}
+	if r := (*reqs)[3]; r.method != "PATCH" || r.path != "/v1/destinations/d%201" || len(r.body["alerts"].([]any)) != 2 {
+		t.Fatalf("update request %+v", r)
+	}
+	if _, err := c.Destinations.Update(ctx, "d 1", nil); err != nil {
+		t.Fatal(err)
+	}
+	if alerts, ok := (*reqs)[4].body["alerts"].([]any); !ok || len(alerts) != 0 {
+		t.Fatalf("nil update must send an empty list: %v", (*reqs)[4].body)
+	}
+
+	test, err := c.Destinations.Test(ctx, "d 1")
+	if err != nil || test.DeliveryID != "del2" {
+		t.Fatalf("test %+v %v", test, err)
+	}
+	if r := (*reqs)[5]; r.method != "POST" || r.path != "/v1/destinations/d%201/test" || r.body != nil {
+		t.Fatalf("test request %+v", r)
+	}
+	resend, err := c.Destinations.ResendConfirmation(ctx, "d 1")
+	if err != nil || resend.DeliveryID != "del3" {
+		t.Fatalf("resend %+v %v", resend, err)
+	}
+	if r := (*reqs)[6]; r.method != "POST" || r.path != "/v1/destinations/d%201/resend-confirmation" {
+		t.Fatalf("resend request %+v", r)
+	}
+	del, err := c.Destinations.Delete(ctx, "d 1")
+	if err != nil || !del.Deleted || del.DestinationID != "d 1" {
+		t.Fatalf("delete %+v %v", del, err)
+	}
+	if r := (*reqs)[7]; r.method != "DELETE" || r.path != "/v1/destinations/d%201" {
+		t.Fatalf("delete request %+v", r)
+	}
+
+	deliveries, err := c.Destinations.Deliveries(ctx, &DestinationDeliveriesParams{Limit: 5, Cursor: "c1", DestinationID: "d 1"})
+	if err != nil || !deliveries.HasMore || deliveries.NextCursor != "c2" || deliveries.Data[0].DeliveredAt == nil || deliveries.Data[0].Error != "" {
+		t.Fatalf("deliveries %+v %v", deliveries, err)
+	}
+	if r := (*reqs)[8]; r.method != "GET" || r.path != "/v1/destination-deliveries" || r.query != "cursor=c1&destination_id=d+1&limit=5" {
+		t.Fatalf("deliveries request %+v", r)
+	}
+	if _, err := c.Destinations.Deliveries(ctx, nil); err != nil || (*reqs)[9].query != "" {
+		t.Fatalf("deliveries without params: %v %q", err, (*reqs)[9].query)
+	}
+}
+
+func TestTelegramLinks(t *testing.T) {
+	c, reqs, _ := fakeAPI(t, func(w http.ResponseWriter, r *http.Request, _ int) {
+		if r.Method == http.MethodPost {
+			writeJSON(w, 201, `{"code":"gf_tg_8f2a9c41","url":"https://t.me/gainflow_alerts_bot?start=gf_tg_8f2a9c41",
+				"group_url":"https://t.me/gainflow_alerts_bot?startgroup=gf_tg_8f2a9c41","expires_at":"2026-12-14T10:15:00Z"}`)
+			return
+		}
+		writeJSON(w, 200, `{"status":"connected","destination":{"id":"d2","type":"telegram","name":"Pricing team","status":"active","alerts":[],
+			"job_events":["monitor.changed"],"used_by":{"monitors":0,"crawls":0,"batches":0},"created_at":"2026-12-14T10:01:00Z",
+			"last_delivery_at":null,"last_delivery_status":null,"webhook":null,
+			"telegram":{"chat_type":"group","title":"Pricing team","username":null,"member_count":7},"email":null}}`)
+	})
+	ctx := context.Background()
+	link, err := c.TelegramLinks.Create(ctx)
+	if err != nil || link.Code != "gf_tg_8f2a9c41" || link.ExpiresAt.IsZero() {
+		t.Fatalf("create %+v %v", link, err)
+	}
+	if r := (*reqs)[0]; r.method != "POST" || r.path != "/v1/telegram-links" || r.body != nil {
+		t.Fatalf("create request %+v", r)
+	}
+	status, err := c.TelegramLinks.Get(ctx, "gf_tg_8f2a9c41")
+	if err != nil || status.Status != "connected" || status.Destination == nil || *status.Destination.Telegram.MemberCount != 7 {
+		t.Fatalf("get %+v %v", status, err)
+	}
+	if r := (*reqs)[1]; r.method != "GET" || r.path != "/v1/telegram-links/gf_tg_8f2a9c41" {
+		t.Fatalf("get request %+v", r)
+	}
+}
+
+func TestAccountAlerts(t *testing.T) {
+	c, reqs, _ := fakeAPI(t, func(w http.ResponseWriter, r *http.Request, _ int) {
+		if r.Method == http.MethodPatch {
+			writeJSON(w, 200, `{"low_credits_threshold":0}`)
+			return
+		}
+		writeJSON(w, 200, `{"low_credits_threshold":500}`)
+	})
+	ctx := context.Background()
+	got, err := c.Account.Alerts(ctx)
+	if err != nil || got.LowCreditsThreshold != 500 {
+		t.Fatalf("alerts %+v %v", got, err)
+	}
+	if r := (*reqs)[0]; r.method != "GET" || r.path != "/v1/account/alerts" {
+		t.Fatalf("alerts request %+v", r)
+	}
+	updated, err := c.Account.UpdateAlerts(ctx, &AccountAlertSettings{LowCreditsThreshold: 0})
+	if err != nil || updated.LowCreditsThreshold != 0 {
+		t.Fatalf("update %+v %v", updated, err)
+	}
+	r := (*reqs)[1]
+	if v, ok := r.body["low_credits_threshold"].(float64); r.method != "PATCH" || r.path != "/v1/account/alerts" || !ok || v != 0 || len(r.body) != 1 {
+		t.Fatalf("update request %+v", r)
+	}
+}
+
+const previewJSON = `{"preview_id":"p1","url":"https://gainflow.ai/pricing","final_url":"https://gainflow.ai/pricing","title":null,
+	"screenshot":{"url":"https://storage.gainflow.ai/p1.png","width":1280,"height":2400,"scale":1},
+	"elements":[{"id":"e1","kind":"price","text":"$49","selector":"[data-plan=pro] .price","box":{"x":10,"y":20.5,"w":80,"h":30},"parent_id":"e0","label":"Pro price","key":"pro_price"}],
+	"suggestions":[{"label":"Plan prices","element_ids":["e1"],"why":"Prices change"}],"cached":false,"credits":1,"estimated_credits_per_month":720}`
+
+func TestMonitorSetupRoutes(t *testing.T) {
+	c, reqs, _ := fakeAPI(t, func(w http.ResponseWriter, r *http.Request, _ int) {
+		switch r.URL.Path {
+		case "/v1/monitors/preview":
+			writeJSON(w, 200, previewJSON)
+		case "/v1/monitors/assist":
+			writeJSON(w, 200, `{"reply":"Watching the Pro price.","turns_remaining":19,
+				"state":{"parts":[{"key":"pro_price","label":"Pro price","selector":"[data-plan=pro] .price"}],"rule":null,"when":"number_down","ignored":[]},
+				"now":[{"label":"Pro price","value":"$49"}],"example_alert":{"subject":"Pro price dropped","summary":"$49 to $39","lines":["Pro price: $49 to $39"]}}`)
+		case "/v1/monitor-recipes":
+			writeJSON(w, 200, `{"recipes":[{"id":"pricing-page","title":"Pricing page watch","blurb":"Track plan prices","category":"pricing","input_kind":"site","default_interval_sec":86400,"order":1}]}`)
+		default:
+			writeJSON(w, 200, `{"recipe_id":"github-releases","urls":["https://github.com/gainflow-ai/gainflow-go/releases"],"source_type":"github_releases",
+				"preview_id":null,"preview":null,"parts":[],"rule":null,"interval_sec":3600,
+				"now":[{"id":"v0.1.1","label":"v0.1.1","value":"KYB domain registration","url":"https://github.com/gainflow-ai/gainflow-go/releases/tag/v0.1.1","date":null}],
+				"estimated_credits_per_month":0}`)
+		}
+	})
+	ctx := context.Background()
+
+	preview, err := c.Monitors.Preview(ctx, &MonitorPreviewRequest{URL: "https://gainflow.ai/pricing", Country: "US", RecipeID: "pricing-page"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	el := preview.Elements[0]
+	if preview.Title != "" || preview.Screenshot.Width != 1280 || el.Box.Y != 20.5 || el.Key != "pro_price" || el.ParentID != "e0" || preview.Suggestions[0].ElementIDs[0] != "e1" {
+		t.Fatalf("preview %+v", preview)
+	}
+	if r := (*reqs)[0]; r.method != "POST" || r.path != "/v1/monitors/preview" || r.body["url"] != "https://gainflow.ai/pricing" ||
+		r.body["country"] != "US" || r.body["recipe_id"] != "pricing-page" || len(r.body) != 3 {
+		t.Fatalf("preview request %+v", r)
+	}
+
+	assist, err := c.Monitors.Assist(ctx, &MonitorAssistRequest{
+		PreviewID: preview.PreviewID,
+		Messages:  []MonitorAssistMessage{{Role: "user", Content: "Tell me when the Pro plan gets cheaper"}},
+		State:     &MonitorAssistState{When: WhenAnyChange},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if assist.TurnsRemaining != 19 || assist.State.When != WhenNumberDown || assist.State.Rule != "" || assist.Now[0].Value != "$49" || len(assist.ExampleAlert.Lines) != 1 {
+		t.Fatalf("assist %+v", assist)
+	}
+	r := (*reqs)[1]
+	state, _ := r.body["state"].(map[string]any)
+	if r.method != "POST" || r.path != "/v1/monitors/assist" || r.body["preview_id"] != "p1" || len(r.body["messages"].([]any)) != 1 ||
+		state["when"] != "any_change" || len(state) != 1 {
+		t.Fatalf("assist request %+v", r)
+	}
+
+	recipes, err := c.Monitors.Recipes(ctx)
+	if err != nil || len(recipes.Recipes) != 1 || recipes.Recipes[0].DefaultIntervalSec != 86400 {
+		t.Fatalf("recipes %+v %v", recipes, err)
+	}
+	if r := (*reqs)[2]; r.method != "GET" || r.path != "/v1/monitor-recipes" {
+		t.Fatalf("recipes request %+v", r)
+	}
+
+	res, err := c.Monitors.ResolveRecipe(ctx, "github releases", &MonitorRecipeResolveRequest{Input: "gainflow-ai/gainflow-go"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.SourceType != "github_releases" || res.Preview != nil || res.PreviewID != "" || res.IntervalSec != 3600 || res.Now[0].ID != "v0.1.1" || res.Now[0].Date != "" {
+		t.Fatalf("resolve %+v", res)
+	}
+	if r := (*reqs)[3]; r.method != "POST" || r.path != "/v1/monitor-recipes/github%20releases/resolve" || r.body["input"] != "gainflow-ai/gainflow-go" || len(r.body) != 1 {
+		t.Fatalf("resolve request %+v", r)
+	}
+}
+
+func TestParityRequiredFields(t *testing.T) {
+	c, reqs, _ := fakeAPI(t, func(w http.ResponseWriter, r *http.Request, _ int) {})
+	ctx := context.Background()
+	checks := map[string]error{}
+	_, checks["estimate url"] = c.EstimateScrape(ctx, " ", nil)
+	_, checks["bulk urls"] = c.EstimateScrapeBulk(ctx, &BulkScrapeEstimateRequest{})
+	_, checks["create nil"] = c.Destinations.Create(ctx, nil)
+	_, checks["create type"] = c.Destinations.Create(ctx, &CreateDestinationRequest{Type: DestinationTypeWebhook, WebhookURL: "https://gainflow.ai/hook"})
+	_, checks["email address"] = c.Destinations.Create(ctx, &CreateDestinationRequest{Type: DestinationTypeEmail})
+	_, checks["slack url"] = c.Destinations.Create(ctx, &CreateDestinationRequest{Type: DestinationTypeSlack, Address: "a@b.co"})
+	_, checks["update id"] = c.Destinations.Update(ctx, "", nil)
+	_, checks["delete id"] = c.Destinations.Delete(ctx, " ")
+	_, checks["test id"] = c.Destinations.Test(ctx, "")
+	_, checks["resend id"] = c.Destinations.ResendConfirmation(ctx, "")
+	_, checks["telegram code"] = c.TelegramLinks.Get(ctx, "")
+	_, checks["alerts nil"] = c.Account.UpdateAlerts(ctx, nil)
+	_, checks["preview url"] = c.Monitors.Preview(ctx, &MonitorPreviewRequest{})
+	_, checks["assist preview"] = c.Monitors.Assist(ctx, nil)
+	_, checks["recipe id"] = c.Monitors.ResolveRecipe(ctx, "", &MonitorRecipeResolveRequest{Input: "gainflow.ai"})
+	_, checks["recipe input"] = c.Monitors.ResolveRecipe(ctx, "pricing-page", nil)
+	for name, err := range checks {
+		if err == nil {
+			t.Errorf("%s: want an error", name)
+		}
+	}
+	if len(*reqs) != 0 {
+		t.Fatalf("invalid input reached the API %d times", len(*reqs))
+	}
+}

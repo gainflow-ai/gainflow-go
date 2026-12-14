@@ -20,6 +20,7 @@ const (
 	EventMonitorChanged WebhookEventType = "monitor.changed"
 	EventBatchCompleted WebhookEventType = "batch.completed"
 	EventCrawlCompleted WebhookEventType = "crawl.completed"
+	EventSignalsMatched WebhookEventType = "signals.matched"
 )
 
 // WebhooksService registers endpoints that receive job and monitor events.

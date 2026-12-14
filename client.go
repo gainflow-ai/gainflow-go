@@ -27,7 +27,7 @@ import (
 )
 
 // Version is the version of this SDK, sent in the User-Agent header.
-const Version = "0.1.1"
+const Version = "0.2.0"
 
 const (
 	// DefaultBaseURL is the Gainflow REST API.
@@ -56,9 +56,14 @@ type Client struct {
 	Monitors *MonitorsService
 	// Webhooks registers endpoints that receive job and monitor events.
 	Webhooks *WebhooksService
+	// Destinations manages where events go: webhooks, Telegram chats, Slack
+	// channels and e-mail addresses.
+	Destinations *DestinationsService
+	// TelegramLinks connects Telegram chats as destinations.
+	TelegramLinks *TelegramLinksService
 	// Results reads the stored result of an earlier call by its request ID.
 	Results *ResultsService
-	// Account reads the credit balance and usage history.
+	// Account reads the credit balance and usage history and sets alerts.
 	Account *AccountService
 	// Billing reads plans, credit packs and the billing summary.
 	Billing *BillingService
@@ -158,6 +163,8 @@ func NewClient(opts ...Option) (*Client, error) {
 	c.Batches = &BatchesService{c: c}
 	c.Monitors = &MonitorsService{c: c}
 	c.Webhooks = &WebhooksService{c: c}
+	c.Destinations = &DestinationsService{c: c}
+	c.TelegramLinks = &TelegramLinksService{c: c}
 	c.Results = &ResultsService{c: c}
 	c.Account = &AccountService{c: c}
 	c.Billing = &BillingService{c: c}

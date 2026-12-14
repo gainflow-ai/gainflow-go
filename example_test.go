@@ -115,6 +115,60 @@ func ExampleMonitorsService_Create() {
 	fmt.Println(m.ID, m.NextRunAt)
 }
 
+func ExampleClient_EstimateScrape() {
+	gf, _ := gainflow.NewClient()
+	estimate, err := gf.EstimateScrape(context.Background(), "https://gainflow.ai/pricing", nil)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(estimate.Domain, estimate.EstimatedCredits.Auto, estimate.MaxCredits.Auto)
+}
+
+func ExampleDestinationsService_Create() {
+	gf, _ := gainflow.NewClient()
+	ctx := context.Background()
+	dest, err := gf.Destinations.Create(ctx, &gainflow.CreateDestinationRequest{
+		Type:    gainflow.DestinationTypeEmail,
+		Address: "alerts@gainflow.ai",
+		Alerts:  []gainflow.AccountAlert{gainflow.AlertCreditsLow},
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
+	// The address gets a confirmation link and stays pending until it is opened.
+	fmt.Println(dest.ID, dest.Status)
+
+	// Send a monitor's alerts there.
+	_, err = gf.Monitors.Create(ctx, &gainflow.CreateMonitorRequest{
+		URL:            "https://gainflow.ai/pricing",
+		DestinationIDs: []string{dest.ID},
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
+}
+
+func ExampleTelegramLinksService_Get() {
+	gf, _ := gainflow.NewClient()
+	ctx := context.Background()
+	link, err := gf.TelegramLinks.Create(ctx)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println("Open", link.URL, "in Telegram")
+	for {
+		status, err := gf.TelegramLinks.Get(ctx, link.Code)
+		if err != nil {
+			log.Fatal(err)
+		}
+		if status.Status != "pending" {
+			fmt.Println(status.Status)
+			break
+		}
+		time.Sleep(2 * time.Second)
+	}
+}
+
 func ExampleAccountService_Usage() {
 	gf, _ := gainflow.NewClient()
 	ctx := context.Background()

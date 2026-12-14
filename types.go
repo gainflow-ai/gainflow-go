@@ -36,9 +36,10 @@ type SiteOutcome string
 
 // Site outcomes.
 const (
-	OutcomeOK      SiteOutcome = "ok"
-	OutcomeBlocked SiteOutcome = "blocked"
-	OutcomeEmpty   SiteOutcome = "empty"
+	OutcomeOK       SiteOutcome = "ok"
+	OutcomeBlocked  SiteOutcome = "blocked"
+	OutcomeEmpty    SiteOutcome = "empty"
+	OutcomeNotFound SiteOutcome = "not_found"
 )
 
 // LinkItem is a link found on a page.
