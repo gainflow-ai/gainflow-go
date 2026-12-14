@@ -67,6 +67,8 @@ func (c *Client) send(ctx context.Context, method, path, accept string, body any
 		path = "/" + path
 	}
 	target := c.baseURL + path
+	keyed := c.resolveIdempotencyKey(method, &rc)
+	polls := 0
 
 	for attempt := 0; ; attempt++ {
 		req, err := c.newRequest(ctx, method, target, accept, payload, &rc)
@@ -88,6 +90,17 @@ func (c *Client) send(ctx context.Context, method, path, accept string, body any
 		}
 
 		retryAfter, hasRetryAfter := parseRetryAfter(resp.Header.Get("Retry-After"))
+		if keyed && c.maxRetries > 0 && polls < inProgressPolls && isInProgress(resp.StatusCode, hasRetryAfter) {
+			// The first attempt still runs on the server: wait for its answer
+			// without spending a retry.
+			drain(resp.Body)
+			polls++
+			attempt--
+			if serr := c.sleep(ctx, retryAfter); serr != nil {
+				return nil, serr
+			}
+			continue
+		}
 		if isRetryable(resp.StatusCode) && attempt < c.maxRetries {
 			drain(resp.Body)
 			wait := backoff(300*time.Millisecond, attempt)
@@ -135,7 +148,7 @@ func (c *Client) newRequest(ctx context.Context, method, target, accept string, 
 		req.Header.Set("Content-Type", "application/json")
 	}
 	if rc.idempotencyKey != "" {
-		req.Header.Set("Idempotency-Key", rc.idempotencyKey)
+		req.Header.Set(idempotencyHeader, rc.idempotencyKey)
 	}
 	return req, nil
 }
