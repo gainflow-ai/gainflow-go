@@ -14,6 +14,10 @@ type MonitorPreviewRequest struct {
 	Country string `json:"country,omitempty"`
 	// RecipeID tunes the suggestions to a recipe from Recipes.
 	RecipeID string `json:"recipe_id,omitempty"`
+	// Proxy picks how pages are fetched: ProxyAuto (default) moves to a full
+	// browser only when a page needs it, ProxyBasic never does, ProxyStealth
+	// uses it from the start.
+	Proxy ProxyMode `json:"proxy,omitempty"`
 }
 
 // MonitorPreview is a rendered page: a screenshot, a map of its visible
@@ -152,6 +156,10 @@ type MonitorRecipeResolveRequest struct {
 	Keyword string `json:"keyword,omitempty"`
 	// Country is a two-letter code, such as "US".
 	Country string `json:"country,omitempty"`
+	// Proxy picks how pages are fetched: ProxyAuto (default) moves to a full
+	// browser only when a page needs it, ProxyBasic never does, ProxyStealth
+	// uses it from the start.
+	Proxy ProxyMode `json:"proxy,omitempty"`
 }
 
 // MonitorRecipeResolution is a ready monitor setup from a recipe: pass its

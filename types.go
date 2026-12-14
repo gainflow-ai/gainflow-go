@@ -98,3 +98,13 @@ type CancelResult struct {
 	ID     string    `json:"id"`
 	Status JobStatus `json:"status"`
 }
+
+// ProxyMode is how pages are fetched. ProxyAuto, the default, moves to a full
+// browser only when a page needs it; a page read that way costs 2 credits.
+type ProxyMode string
+
+const (
+	ProxyAuto    ProxyMode = "auto"
+	ProxyBasic   ProxyMode = "basic"
+	ProxyStealth ProxyMode = "stealth"
+)

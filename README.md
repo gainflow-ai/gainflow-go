@@ -73,6 +73,8 @@ Limit a whole call, retries included, with a context deadline.
 
 Request structs use the API's field names in Go style (`OnlyMainContent` for `only_main_content`). Optional fields whose zero value means something are pointers: `MaxAgeSec: gainflow.Ptr(0)` asks for a fresh copy of the page.
 
+`Proxy` picks how pages are fetched on scrapes, crawls, batches and monitors: left empty it is `auto`, which moves to a full browser only when a page needs it (2 credits for such a page); `gainflow.ProxyBasic` never does and `gainflow.ProxyStealth` starts there.
+
 ```go
 // Read the web
 gf.Scrape(ctx, &gainflow.ScrapeRequest{URL: url, Formats: []gainflow.ScrapeFormat{gainflow.FormatMarkdown}})

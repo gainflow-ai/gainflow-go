@@ -72,6 +72,10 @@ type CreateMonitorRequest struct {
 	WebhookID string `json:"webhook_id,omitempty"`
 	// DestinationIDs are e-mail, Slack, Telegram or webhook destinations.
 	DestinationIDs []string `json:"destination_ids,omitempty"`
+	// Proxy picks how pages are fetched: ProxyAuto (default) moves to a full
+	// browser only when a page needs it, ProxyBasic never does, ProxyStealth
+	// uses it from the start.
+	Proxy ProxyMode `json:"proxy,omitempty"`
 }
 
 // UpdateMonitorRequest changes a monitor. Fields left at their zero value are
@@ -95,6 +99,10 @@ type UpdateMonitorRequest struct {
 	ClearParts        bool `json:"-"` // watch the whole page again
 	ClearAlertMessage bool `json:"-"`
 	ClearWebhook      bool `json:"-"`
+	// Proxy picks how pages are fetched: ProxyAuto (default) moves to a full
+	// browser only when a page needs it, ProxyBasic never does, ProxyStealth
+	// uses it from the start.
+	Proxy ProxyMode `json:"proxy,omitempty"`
 }
 
 // MarshalJSON encodes only the fields being changed.
@@ -148,6 +156,8 @@ type Monitor struct {
 	LastCheckedAt  *time.Time `json:"last_checked_at"`
 	NextRunAt      time.Time  `json:"next_run_at"`
 	CreatedAt      time.Time  `json:"created_at"`
+	// Proxy is the fetch mode the job was created with.
+	Proxy ProxyMode `json:"proxy,omitempty"`
 }
 
 // MonitorEvent is one check of a monitor: its first copy, a change, a missing

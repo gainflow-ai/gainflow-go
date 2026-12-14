@@ -42,6 +42,10 @@ type ScrapeRequest struct {
 	WaitForSelector    string         `json:"wait_for_selector,omitempty"`
 	ScreenshotFullPage bool           `json:"screenshot_full_page,omitempty"`
 	Actions            []ScrapeAction `json:"actions,omitempty"`
+	// Proxy picks how pages are fetched: ProxyAuto (default) moves to a full
+	// browser only when a page needs it, ProxyBasic never does, ProxyStealth
+	// uses it from the start.
+	Proxy ProxyMode `json:"proxy,omitempty"`
 }
 
 // ExtractOptions describes the fields to extract. Schema may be any value that
