@@ -3,13 +3,15 @@ package gainflow
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/url"
 	"strconv"
 	"time"
 )
 
-// AccountService reads the credit balance and usage history.
+// AccountService reads the credit balance and usage history and sets
+// account alerts.
 type AccountService struct{ c *Client }
 
 // AccountBalance is the account's plan and credits.
@@ -62,6 +64,36 @@ func (s *AccountService) Balance(ctx context.Context, opts ...RequestOption) (*A
 func (s *AccountService) Usage(ctx context.Context, params *ListParams, opts ...RequestOption) (*Page[UsageEntry], error) {
 	var out Page[UsageEntry]
 	if err := s.c.Do(ctx, http.MethodGet, withQuery("/v1/account/usage", listQuery(params)), nil, &out, opts...); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// AccountAlertSettings sets when account alerts fire.
+type AccountAlertSettings struct {
+	// LowCreditsThreshold is the credit line (0 to 1,000,000) under which
+	// credits.low fires, once, and again only after the balance has been
+	// above it. The default is a tenth of the plan's credits, at least 100.
+	LowCreditsThreshold int `json:"low_credits_threshold"`
+}
+
+// Alerts returns the account's alert settings.
+func (s *AccountService) Alerts(ctx context.Context, opts ...RequestOption) (*AccountAlertSettings, error) {
+	var out AccountAlertSettings
+	if err := s.c.Do(ctx, http.MethodGet, "/v1/account/alerts", nil, &out, opts...); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// UpdateAlerts changes the account's alert settings. Which destinations get
+// each alert is set with [DestinationsService.Update].
+func (s *AccountService) UpdateAlerts(ctx context.Context, settings *AccountAlertSettings, opts ...RequestOption) (*AccountAlertSettings, error) {
+	if settings == nil {
+		return nil, errors.New("gainflow: AccountAlertSettings is required")
+	}
+	var out AccountAlertSettings
+	if err := s.c.Do(ctx, http.MethodPatch, "/v1/account/alerts", settings, &out, opts...); err != nil {
 		return nil, err
 	}
 	return &out, nil

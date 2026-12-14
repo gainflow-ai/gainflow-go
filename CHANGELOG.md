@@ -4,6 +4,28 @@ All notable changes to this module are listed here. The module follows
 [Semantic Versioning](https://semver.org); until 1.0 a minor version may change
 the API.
 
+## v0.2.0 - 2026-12-14
+
+Every operation of the public API now has a method (the logo image is served
+by `LogoURL`).
+
+- `EstimateScrape` and `EstimateScrapeBulk`: what reading one URL, or up to
+  1,000, would cost before reading it. Free.
+- `Destinations`: `List`, `Create` (e-mail or Slack), `Update` (account
+  alerts), `Delete`, `Test`, `ResendConfirmation`, `Deliveries`.
+- `TelegramLinks`: `Create` and `Get`, to connect a Telegram chat as a
+  destination.
+- `Account.Alerts` and `Account.UpdateAlerts`: the credit line under which
+  `credits.low` fires.
+- `Monitors.Preview`, `Monitors.Assist`, `Monitors.Recipes` and
+  `Monitors.ResolveRecipe`: choose what a monitor watches from a rendered page,
+  in plain words or from a built-in recipe.
+- `EventSignalsMatched` webhook event and `OutcomeNotFound` site outcome.
+- `TestTypesMatchOpenAPI` also fails when the OpenAPI document has an
+  operation no method wraps, so the daily spec drift run catches new
+  endpoints.
+- `testdata/openapi.json` refreshed from the live API (2.2.0).
+
 ## v0.1.1 - 2026-12-11
 
 - KYB audits now carry `DomainRegistration` (public RDAP record: registrar,

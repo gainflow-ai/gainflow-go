@@ -105,6 +105,27 @@ func TestLive(t *testing.T) {
 		if _, err := gf.Webhooks.List(ctx, &ListParams{Limit: 5}); err != nil {
 			t.Fatal(err)
 		}
+		dests, err := gf.Destinations.List(ctx, &ListParams{Limit: 5})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := gf.Destinations.Deliveries(ctx, &DestinationDeliveriesParams{Limit: 5}); err != nil {
+			t.Fatal(err)
+		}
+		alerts, err := gf.Account.Alerts(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		recipes, err := gf.Monitors.Recipes(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		estimate, err := gf.EstimateScrape(ctx, "https://gainflow.ai/pricing", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Logf("destinations: %d on page 1, low credits alert under %d, %d monitor recipes, estimate %s = %d credits",
+			len(dests.Data), alerts.LowCreditsThreshold, len(recipes.Recipes), estimate.Domain, estimate.EstimatedCredits.Auto)
 		t.Logf("account: plan %s, %d credits available, %d usage rows on page 1, %d plans on sale",
 			bal.Plan, bal.AvailableCredits, len(usage.Data), len(prices.Plans))
 	})

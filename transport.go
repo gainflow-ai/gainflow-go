@@ -25,8 +25,8 @@ const (
 // decodes a JSON answer into out (skip decoding with a nil out). Use it for an
 // endpoint this SDK does not wrap yet:
 //
-//	var estimate map[string]any
-//	err := gf.Do(ctx, http.MethodGet, "/v1/scrape/estimate?url=https://gainflow.ai/pricing", nil, &estimate)
+//	var brand map[string]any
+//	err := gf.Do(ctx, http.MethodGet, "/v1/brands/stripe.com?include=kyb", nil, &brand)
 //
 // body is encoded as JSON unless it is nil.
 func (c *Client) Do(ctx context.Context, method, path string, body, out any, opts ...RequestOption) error {

@@ -16,7 +16,8 @@ import (
 //
 //   - every JSON field of a Go type exists in its schema,
 //   - every time.Time field is a date-time in the schema,
-//   - every schema property has a Go field, unless listed in omittedFields.
+//   - every schema property has a Go field, unless listed in omittedFields,
+//   - every operation is wrapped by a method listed in specOperations.
 var specTypes = []struct {
 	value  any
 	schema string
@@ -112,6 +113,47 @@ var specTypes = []struct {
 	{BillingUsage{}, "BillingUsageSummary"},
 	{BillingTopup{}, "BillingTopupItem"},
 	{problemBody{}, "ProblemDetails"},
+	{ScrapeEstimate{}, "ScrapeEstimate"},
+	{ScrapeModeCredits{}, "ScrapeEstimate/properties/estimated_credits"},
+	{ScrapeModeCredits{}, "ScrapeEstimate/properties/max_credits"},
+	{BulkScrapeEstimateRequest{}, "BulkScrapeEstimateRequest"},
+	{BulkScrapeEstimate{}, "BulkScrapeEstimate"},
+	{BulkScrapeEstimateTotals{}, "BulkScrapeEstimate/properties/totals"},
+	{BulkScrapeEstimateModeTotal{}, "BulkScrapeEstimateModeTotal"},
+	{Destination{}, "Destination"},
+	{DestinationUsage{}, "Destination/properties/used_by"},
+	{DestinationWebhook{}, "Destination/properties/webhook"},
+	{DestinationTelegram{}, "Destination/properties/telegram"},
+	{DestinationEmail{}, "Destination/properties/email"},
+	{DestinationSlack{}, "Destination/properties/slack"},
+	{Page[Destination]{}, "DestinationPage"},
+	{CreateDestinationRequest{}, "CreateDestinationRequest"},
+	{UpdateDestinationRequest{}, "UpdateDestinationRequest"},
+	{DestinationTest{}, "DestinationTest"},
+	{DestinationConfirmationResend{}, "DestinationConfirmationResend"},
+	{DestinationDelivery{}, "DestinationDelivery"},
+	{Page[DestinationDelivery]{}, "DestinationDeliveryPage"},
+	{TelegramLink{}, "TelegramLink"},
+	{TelegramLinkStatus{}, "TelegramLinkStatus"},
+	{AccountAlertSettings{}, "AccountAlertSettings"},
+	{MonitorPreviewRequest{}, "MonitorPreviewRequest"},
+	{MonitorPreview{}, "MonitorPreviewResponse"},
+	{PreviewScreenshot{}, "MonitorPreviewResponse/properties/screenshot"},
+	{PreviewElement{}, "PreviewElement"},
+	{PreviewBox{}, "PreviewElement/properties/box"},
+	{PreviewSuggestion{}, "PreviewSuggestion"},
+	{MonitorAssistRequest{}, "MonitorAssistRequest"},
+	{MonitorAssistMessage{}, "MonitorAssistRequest/properties/messages/items"},
+	{MonitorAssistState{}, "MonitorAssistRequest/properties/state"},
+	{MonitorAssistState{}, "MonitorAssistResponse/properties/state"},
+	{MonitorAssistResponse{}, "MonitorAssistResponse"},
+	{MonitorCurrentValue{}, "MonitorAssistResponse/properties/now/items"},
+	{MonitorExampleAlert{}, "MonitorAssistResponse/properties/example_alert"},
+	{MonitorRecipes{}, "MonitorRecipesResponse"},
+	{MonitorRecipe{}, "MonitorRecipe"},
+	{MonitorRecipeResolveRequest{}, "MonitorRecipeResolveRequest"},
+	{MonitorRecipeResolution{}, "MonitorRecipeResolveResponse"},
+	{MonitorRecipeValue{}, "MonitorRecipeResolveResponse/properties/now/items"},
 }
 
 // omittedFields are schema properties this SDK leaves out on purpose: request
@@ -121,7 +163,62 @@ var omittedFields = map[string]bool{
 	"stealth": true, "stealth_used": true, "stealth_recommended": true, "stealth_limit": true,
 }
 
+// specOperations maps every operationId in the spec to the method that wraps
+// it. An empty value marks an operation left out on purpose.
+var specOperations = map[string]string{
+	"scrapeUrl":                     "Client.Scrape",
+	"mapSite":                       "Client.Map",
+	"searchWeb":                     "Client.Search",
+	"estimateScrape":                "Client.EstimateScrape",
+	"estimateScrapeBulk":            "Client.EstimateScrapeBulk",
+	"getBrandByDomain":              "BrandsService.Get, BrandsService.DesignMD",
+	"getBrandLogo":                  "", // an image; LogoURL builds its URL
+	"lookupBrand":                   "BrandsService.Lookup",
+	"batchLookupBrands":             "BrandsService.Batch",
+	"createCrawl":                   "CrawlsService.Create",
+	"listCrawls":                    "CrawlsService.List",
+	"getCrawl":                      "CrawlsService.Get",
+	"cancelCrawl":                   "CrawlsService.Cancel",
+	"createBatch":                   "BatchesService.Create",
+	"listBatches":                   "BatchesService.List",
+	"getBatch":                      "BatchesService.Get",
+	"cancelBatch":                   "BatchesService.Cancel",
+	"createMonitor":                 "MonitorsService.Create",
+	"listMonitors":                  "MonitorsService.List",
+	"getMonitor":                    "MonitorsService.Get",
+	"updateMonitor":                 "MonitorsService.Update",
+	"deleteMonitor":                 "MonitorsService.Delete",
+	"runMonitor":                    "MonitorsService.Run",
+	"sendMonitorTestAlert":          "MonitorsService.TestAlert",
+	"listMonitorEvents":             "MonitorsService.Events",
+	"previewMonitorPage":            "MonitorsService.Preview",
+	"assistMonitorSetup":            "MonitorsService.Assist",
+	"listMonitorRecipes":            "MonitorsService.Recipes",
+	"resolveMonitorRecipe":          "MonitorsService.ResolveRecipe",
+	"createWebhook":                 "WebhooksService.Create",
+	"listWebhooks":                  "WebhooksService.List",
+	"deleteWebhook":                 "WebhooksService.Delete",
+	"listWebhookDeliveries":         "WebhooksService.Deliveries",
+	"listDestinations":              "DestinationsService.List",
+	"createDestination":             "DestinationsService.Create",
+	"updateDestination":             "DestinationsService.Update",
+	"deleteDestination":             "DestinationsService.Delete",
+	"testDestination":               "DestinationsService.Test",
+	"resendDestinationConfirmation": "DestinationsService.ResendConfirmation",
+	"listDestinationDeliveries":     "DestinationsService.Deliveries",
+	"createTelegramLink":            "TelegramLinksService.Create",
+	"getTelegramLink":               "TelegramLinksService.Get",
+	"getAccountBalance":             "AccountService.Balance",
+	"getAccountUsage":               "AccountService.Usage",
+	"getAccountAlerts":              "AccountService.Alerts",
+	"updateAccountAlerts":           "AccountService.UpdateAlerts",
+	"getRequestResult":              "ResultsService.Get",
+	"listBillingPrices":             "BillingService.Prices",
+	"getBillingSummary":             "BillingService.Summary",
+}
+
 type openAPI struct {
+	Paths      map[string]map[string]json.RawMessage `json:"paths"`
 	Components struct {
 		Schemas map[string]json.RawMessage `json:"schemas"`
 	} `json:"components"`
@@ -285,4 +382,26 @@ func TestTypesMatchOpenAPI(t *testing.T) {
 			doc.checkType(t, typ, st.schema)
 		})
 	}
+	t.Run("operations", func(t *testing.T) {
+		seen := map[string]bool{}
+		for path, ops := range doc.Paths {
+			for method, raw := range ops {
+				var op struct {
+					OperationID string `json:"operationId"`
+				}
+				if json.Unmarshal(raw, &op) != nil || op.OperationID == "" {
+					continue
+				}
+				seen[op.OperationID] = true
+				if _, ok := specOperations[op.OperationID]; !ok {
+					t.Errorf("%s %s (%s) has no method in specOperations", strings.ToUpper(method), path, op.OperationID)
+				}
+			}
+		}
+		for id := range specOperations {
+			if !seen[id] {
+				t.Errorf("specOperations lists %s, which is not in the spec", id)
+			}
+		}
+	})
 }
