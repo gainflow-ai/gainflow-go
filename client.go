@@ -14,7 +14,9 @@
 //
 // Every method takes a [context.Context] first. Transient failures (408, 429,
 // 502, 503, 504 and network errors) are retried with exponential backoff, and
-// any other non-2xx answer is returned as an [*Error].
+// any other non-2xx answer is returned as an [*Error]. Every POST carries an
+// Idempotency-Key (a random one unless you pass [WithIdempotencyKey]), so a
+// retry never runs a paid call twice.
 package gainflow
 
 import (
@@ -27,7 +29,7 @@ import (
 )
 
 // Version is the version of this SDK, sent in the User-Agent header.
-const Version = "0.2.1"
+const Version = "0.3.0"
 
 const (
 	// DefaultBaseURL is the Gainflow REST API.

@@ -195,7 +195,7 @@ for {
 
 ## Idempotency
 
-Paid calls accept an idempotency key, so retrying one never charges twice:
+Every POST carries an idempotency key, so a retry never charges twice. The client makes a random key for each call and sends it again on each retry; if a retry reaches the API while the first attempt still runs (409 with Retry-After), it waits for the first attempt's answer without spending a retry. Pass your own key to keep a call safe across restarts:
 
 ```go
 gf.Scrape(ctx, &gainflow.ScrapeRequest{URL: "https://gainflow.ai/pricing"}, gainflow.WithIdempotencyKey("job-4821"))

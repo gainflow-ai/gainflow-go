@@ -4,6 +4,17 @@ All notable changes to this module are listed here. The module follows
 [Semantic Versioning](https://semver.org); until 1.0 a minor version may change
 the API.
 
+## v0.3.0 - 2026-12-14
+
+- Every POST sends an `Idempotency-Key`: a random UUID v4 unless the call
+  passes `WithIdempotencyKey` (or the header with `WithHeader`), reused on each
+  retry of that call. A retry after a timeout returns the first attempt's
+  answer instead of charging twice, as in the TypeScript and Python SDKs.
+- A `409` with `Retry-After` (the first attempt with that key still running)
+  is waited out, up to 30 times, without spending a retry. A `409` without
+  `Retry-After` (a key reused with another body) is returned as before.
+- With `WithMaxRetries(0)` no key is added.
+
 ## v0.2.1 - 2026-12-14
 
 - `Proxy` (`ProxyAuto`, `ProxyBasic`, `ProxyStealth`) on `ScrapeRequest`,
