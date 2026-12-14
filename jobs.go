@@ -28,6 +28,10 @@ type CreateCrawlRequest struct {
 	// WebhookID receives crawl.completed.
 	WebhookID      string   `json:"webhook_id,omitempty"`
 	DestinationIDs []string `json:"destination_ids,omitempty"`
+	// Proxy picks how pages are fetched: ProxyAuto (default) moves to a full
+	// browser only when a page needs it, ProxyBasic never does, ProxyStealth
+	// uses it from the start.
+	Proxy ProxyMode `json:"proxy,omitempty"`
 }
 
 // CrawlSummary is the state of a crawl.
@@ -42,6 +46,8 @@ type CrawlSummary struct {
 	FailedPages     int        `json:"failed_pages"`
 	CreatedAt       time.Time  `json:"created_at"`
 	CompletedAt     *time.Time `json:"completed_at"`
+	// Proxy is the fetch mode the job was created with.
+	Proxy ProxyMode `json:"proxy,omitempty"`
 }
 
 // CrawlDetail is the state of a crawl and one page of its pages.
@@ -127,6 +133,10 @@ type CreateBatchRequest struct {
 	// WebhookID receives batch.completed.
 	WebhookID      string   `json:"webhook_id,omitempty"`
 	DestinationIDs []string `json:"destination_ids,omitempty"`
+	// Proxy picks how pages are fetched: ProxyAuto (default) moves to a full
+	// browser only when a page needs it, ProxyBasic never does, ProxyStealth
+	// uses it from the start.
+	Proxy ProxyMode `json:"proxy,omitempty"`
 }
 
 // BatchSummary is the state of a batch.
@@ -138,6 +148,8 @@ type BatchSummary struct {
 	FailedItems    int        `json:"failed_items"`
 	CreatedAt      time.Time  `json:"created_at"`
 	CompletedAt    *time.Time `json:"completed_at"`
+	// Proxy is the fetch mode the job was created with.
+	Proxy ProxyMode `json:"proxy,omitempty"`
 }
 
 // BatchDetail is the state of a batch and one page of its items.

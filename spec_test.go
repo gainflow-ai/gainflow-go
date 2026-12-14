@@ -156,10 +156,10 @@ var specTypes = []struct {
 	{MonitorRecipeValue{}, "MonitorRecipeResolveResponse/properties/now/items"},
 }
 
-// omittedFields are schema properties this SDK leaves out on purpose: request
-// routing is chosen automatically, so its knobs and reports are not exposed.
+// omittedFields are schema properties this SDK leaves out on purpose: the
+// fetch mode is a request field (Proxy), but routing reports are not exposed.
 var omittedFields = map[string]bool{
-	"proxy": true, "proxy_mode": true, "proxy_tier": true,
+	"proxy_mode": true, "proxy_tier": true,
 	"stealth": true, "stealth_used": true, "stealth_recommended": true, "stealth_limit": true,
 }
 

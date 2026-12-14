@@ -4,6 +4,15 @@ All notable changes to this module are listed here. The module follows
 [Semantic Versioning](https://semver.org); until 1.0 a minor version may change
 the API.
 
+## v0.2.1 - 2026-12-14
+
+- `Proxy` (`ProxyAuto`, `ProxyBasic`, `ProxyStealth`) on `ScrapeRequest`,
+  `CreateCrawlRequest`, `CreateBatchRequest`, `CreateMonitorRequest`,
+  `UpdateMonitorRequest`, `MonitorPreviewRequest` and
+  `MonitorRecipeResolveRequest`, and reported on `Monitor`, `BatchSummary` and
+  `CrawlSummary`, as in the TypeScript and Python SDKs. Left empty, the API
+  uses `auto`.
+
 ## v0.2.0 - 2026-12-14
 
 Every operation of the public API now has a method (the logo image is served
