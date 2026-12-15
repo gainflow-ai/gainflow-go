@@ -4,6 +4,17 @@ All notable changes to this module are listed here. The module follows
 [Semantic Versioning](https://semver.org); until 1.0 a minor version may change
 the API.
 
+## v0.4.0 - 2026-12-15
+
+- Change detection: `ChangeTracking: &gainflow.ChangeTrackingOptions{}` on
+  `ScrapeRequest` and `CreateBatchRequest` compares a page with the account's
+  last read of it. `ScrapeData.ChangeTracking` says whether it is new,
+  changed (with a unified diff), unchanged or was not compared, at no extra
+  credits.
+- `IncludeSelectors` and `ExcludeSelectors` on `CreateBatchRequest`, as on a
+  scrape.
+- `MonitorPreview.StatusCode`, what the previewed page answered.
+
 ## v0.3.0 - 2026-12-14
 
 - Every POST sends an `Idempotency-Key`: a random UUID v4 unless the call

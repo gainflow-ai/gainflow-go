@@ -75,6 +75,18 @@ Request structs use the API's field names in Go style (`OnlyMainContent` for `on
 
 `Proxy` picks how pages are fetched on scrapes, crawls, batches and monitors: left empty it is `auto`, which moves to a full browser only when a page needs it (2 credits for such a page); `gainflow.ProxyBasic` never does and `gainflow.ProxyStealth` starts there.
 
+`ChangeTracking` on a scrape or a batch compares each page with your last read of it, at no extra credits:
+
+```go
+page, err := gf.Scrape(ctx, &gainflow.ScrapeRequest{URL: url, ChangeTracking: &gainflow.ChangeTrackingOptions{}})
+if err != nil {
+	log.Fatal(err)
+}
+if c := page.Data.ChangeTracking; c.Status == gainflow.ChangeTrackingChanged && c.Diff != nil {
+	fmt.Println(c.Diff.Text) // a unified diff
+}
+```
+
 ```go
 // Read the web
 gf.Scrape(ctx, &gainflow.ScrapeRequest{URL: url, Formats: []gainflow.ScrapeFormat{gainflow.FormatMarkdown}})

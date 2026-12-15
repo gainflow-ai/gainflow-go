@@ -10,7 +10,7 @@ import (
 )
 
 // TestLive calls the production API. It runs only when GAINFLOW_LIVE_API_KEY
-// is set and spends about 13 credits:
+// is set and spends about 15 credits:
 //
 //	GAINFLOW_LIVE_API_KEY=gf_live_... go test -run TestLive -v ./...
 func TestLive(t *testing.T) {
@@ -44,6 +44,25 @@ func TestLive(t *testing.T) {
 			t.Fatal(err)
 		}
 		t.Logf("results: %s %s %s", result.Operation, result.Status, result.Target)
+	})
+
+	t.Run("change tracking", func(t *testing.T) {
+		req := &ScrapeRequest{
+			URL:            "https://gainflow.ai/pricing",
+			ChangeTracking: &ChangeTrackingOptions{Tag: "go-live-test"},
+		}
+		if _, err := gf.Scrape(ctx, req); err != nil {
+			t.Fatal(err)
+		}
+		page, err := gf.Scrape(ctx, req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ct := page.Data.ChangeTracking
+		if ct == nil || ct.PreviousScrapeAt == nil || ct.Tag != "go-live-test" {
+			t.Fatalf("change tracking %+v", ct)
+		}
+		t.Logf("change tracking: %s since %s", ct.Status, ct.PreviousScrapeAt)
 	})
 
 	t.Run("search", func(t *testing.T) {
