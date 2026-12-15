@@ -24,9 +24,11 @@ type MonitorPreviewRequest struct {
 // elements and suggested parts to watch. Pass PreviewID to Assist. Title is
 // empty when the API leaves it null.
 type MonitorPreview struct {
-	PreviewID   string              `json:"preview_id"`
-	URL         string              `json:"url"`
-	FinalURL    string              `json:"final_url"`
+	PreviewID string `json:"preview_id"`
+	URL       string `json:"url"`
+	FinalURL  string `json:"final_url"`
+	// StatusCode is what the page answered, such as 200 or 404.
+	StatusCode  int                 `json:"status_code"`
 	Title       string              `json:"title"`
 	Screenshot  PreviewScreenshot   `json:"screenshot"`
 	Elements    []PreviewElement    `json:"elements"`

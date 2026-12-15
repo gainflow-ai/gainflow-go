@@ -46,6 +46,9 @@ type ScrapeRequest struct {
 	// browser only when a page needs it, ProxyBasic never does, ProxyStealth
 	// uses it from the start.
 	Proxy ProxyMode `json:"proxy,omitempty"`
+	// ChangeTracking compares the page with the last read of it; the answer is
+	// in ScrapeData.ChangeTracking.
+	ChangeTracking *ChangeTrackingOptions `json:"change_tracking,omitempty"`
 }
 
 // ExtractOptions describes the fields to extract. Schema may be any value that
@@ -87,6 +90,8 @@ type ScrapeData struct {
 	Structured map[string]any      `json:"structured,omitempty"`
 	// Extracted holds the fields asked for in ScrapeRequest.Extract.
 	Extracted json.RawMessage `json:"extracted,omitempty"`
+	// ChangeTracking is set when the request asked for it.
+	ChangeTracking *ChangeTracking `json:"change_tracking,omitempty"`
 }
 
 // ScrapeMeta describes how a page was read and what it cost.

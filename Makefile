@@ -13,6 +13,6 @@ spec:
 	curl -fsSL https://api.gainflow.ai/openapi.json -o testdata/openapi.json
 	go test -count=1 -run TestTypesMatchOpenAPI ./...
 
-# Calls production; needs GAINFLOW_LIVE_API_KEY and spends about 13 credits.
+# Calls production; needs GAINFLOW_LIVE_API_KEY and spends about 15 credits.
 live:
 	go test -count=1 -run TestLive -v ./...

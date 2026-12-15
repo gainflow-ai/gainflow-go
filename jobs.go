@@ -123,13 +123,15 @@ type BatchesService struct{ c *Client }
 
 // CreateBatchRequest starts a batch. Only URLs is required.
 type CreateBatchRequest struct {
-	URLs            []string          `json:"urls"`
-	Formats         []ScrapeFormat    `json:"formats,omitempty"`
-	OnlyMainContent *bool             `json:"only_main_content,omitempty"`
-	Parse           map[string]string `json:"parse,omitempty"`
-	Country         string            `json:"country,omitempty"`
-	MaxAgeSec       *int              `json:"max_age_sec,omitempty"`
-	ZDR             bool              `json:"zdr,omitempty"`
+	URLs             []string          `json:"urls"`
+	Formats          []ScrapeFormat    `json:"formats,omitempty"`
+	OnlyMainContent  *bool             `json:"only_main_content,omitempty"`
+	IncludeSelectors []string          `json:"include_selectors,omitempty"`
+	ExcludeSelectors []string          `json:"exclude_selectors,omitempty"`
+	Parse            map[string]string `json:"parse,omitempty"`
+	Country          string            `json:"country,omitempty"`
+	MaxAgeSec        *int              `json:"max_age_sec,omitempty"`
+	ZDR              bool              `json:"zdr,omitempty"`
 	// WebhookID receives batch.completed.
 	WebhookID      string   `json:"webhook_id,omitempty"`
 	DestinationIDs []string `json:"destination_ids,omitempty"`
@@ -137,6 +139,9 @@ type CreateBatchRequest struct {
 	// browser only when a page needs it, ProxyBasic never does, ProxyStealth
 	// uses it from the start.
 	Proxy ProxyMode `json:"proxy,omitempty"`
+	// ChangeTracking compares every page with the last read of it; the answer
+	// is in each item's Result.ChangeTracking.
+	ChangeTracking *ChangeTrackingOptions `json:"change_tracking,omitempty"`
 }
 
 // BatchSummary is the state of a batch.
