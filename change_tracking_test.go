@@ -13,10 +13,10 @@ const changedJSON = `{"status":"changed","tag":"weekly","previous_scrape_at":"20
 
 func TestChangeTracking(t *testing.T) {
 	c, reqs, _ := fakeAPI(t, func(w http.ResponseWriter, r *http.Request, n int) {
-		switch {
-		case r.URL.Path == "/v1/batches":
+		switch r.URL.Path {
+		case "/v1/batches":
 			writeJSON(w, 202, `{"id":"b1","status":"queued"}`)
-		case r.URL.Path == "/v1/batches/b1":
+		case "/v1/batches/b1":
 			writeJSON(w, 200, `{"id":"b1","status":"completed","items":[
 				{"item_index":0,"url":"https://gainflow.ai/pricing","status":"completed","http_status":200,"result":{"url":"https://gainflow.ai/pricing","change_tracking":`+changedJSON+`}},
 				{"item_index":1,"url":"https://gainflow.ai/x","status":"failed","http_status":404,"result":{"change_tracking":{"status":"unavailable","tag":null,"previous_scrape_at":null,"error":{"code":"SCRAPE_FAILED","message":"m"}}}}],
