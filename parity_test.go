@@ -53,6 +53,61 @@ const destinationJSON = `{"id":"d 1","type":"slack","name":"#pricing-alerts","st
 	"last_delivery_at":null,"last_delivery_status":null,"webhook":null,"telegram":null,"email":null,
 	"slack":{"label":null,"masked_url":"https://hooks.slack.com/services/T000/B000/****"}}`
 
+func TestSlackWorkspaceRoutes(t *testing.T) {
+	c, reqs, _ := fakeAPI(t, func(w http.ResponseWriter, r *http.Request, _ int) {
+		switch r.Method {
+		case http.MethodPost:
+			writeJSON(w, 200, `{"authorize_url":"https://slack.com/oauth/v2/authorize?state=s1","expires_at":"2026-12-17T10:15:00Z"}`)
+		case http.MethodGet:
+			writeJSON(w, 200, `{"data":[{"id":"C0123","name":"product","is_private":false,"is_member":true}]}`)
+		default:
+			writeJSON(w, 200, `{"id":"d 1","type":"slack","name":"Acme","status":"active","created_at":"2026-12-17T10:00:00Z",
+				"slack":{"auth_mode":"oauth","label":null,"masked_url":"#product","team_id":"T1","team_name":"Acme","channel_id":"C0123","channel_name":"product"}}`)
+		}
+	})
+	ctx := context.Background()
+
+	start, err := c.Destinations.StartSlackOAuth(ctx, nil)
+	if err != nil || start.AuthorizeURL == "" || start.ExpiresAt.IsZero() {
+		t.Fatalf("start %+v %v", start, err)
+	}
+	if _, err := c.Destinations.StartSlackOAuth(ctx, &SlackOAuthStartRequest{ReturnTo: "/monitors"}); err != nil {
+		t.Fatal(err)
+	}
+	channels, err := c.Destinations.SlackChannels(ctx, "d 1")
+	if err != nil || len(channels.Data) != 1 || channels.Data[0].Name != "product" || !channels.Data[0].IsMember {
+		t.Fatalf("channels %+v %v", channels, err)
+	}
+	d, err := c.Destinations.SelectSlackChannel(ctx, "d 1", &SelectSlackChannelRequest{ChannelID: "C0123", ChannelName: "product"})
+	if err != nil || d.Slack == nil || d.Slack.AuthMode != "oauth" || d.Slack.ChannelName != "product" {
+		t.Fatalf("select %+v %v", d, err)
+	}
+
+	got := *reqs
+	if got[0].method != "POST" || got[0].path != "/v1/destinations/slack/oauth/start" || len(got[0].body) != 0 {
+		t.Fatalf("start request %+v", got[0])
+	}
+	if got[1].body["return_to"] != "/monitors" {
+		t.Fatalf("start body %v", got[1].body)
+	}
+	if got[2].method != "GET" || got[2].path != "/v1/destinations/d%201/slack/channels" {
+		t.Fatalf("channels request %s %s", got[2].method, got[2].path)
+	}
+	if got[3].method != "PATCH" || got[3].path != "/v1/destinations/d%201/slack/channel" || len(got[3].body) != 2 || got[3].body["channel_id"] != "C0123" {
+		t.Fatalf("select request %s %s %v", got[3].method, got[3].path, got[3].body)
+	}
+
+	if _, err := c.Destinations.SlackChannels(ctx, ""); err == nil {
+		t.Fatal("channels without an ID must fail")
+	}
+	if _, err := c.Destinations.SelectSlackChannel(ctx, "d1", nil); err == nil {
+		t.Fatal("select without a channel must fail")
+	}
+	if _, err := c.Destinations.SelectSlackChannel(ctx, "", &SelectSlackChannelRequest{ChannelID: "C1", ChannelName: "x"}); err == nil {
+		t.Fatal("select without an ID must fail")
+	}
+}
+
 func TestDestinationsRoutes(t *testing.T) {
 	c, reqs, _ := fakeAPI(t, func(w http.ResponseWriter, r *http.Request, _ int) {
 		switch {

@@ -22,6 +22,22 @@ type BrandProfile struct {
 	Contact        BrandContact      `json:"contact"`
 	// KYB is set when the lookup included IncludeKYB.
 	KYB *KYBAudit `json:"kyb,omitempty"`
+	// ResolutionStatus says how far the brand's own site confirms the
+	// profile: "verified", "partial", "login_wall", "parked" or
+	// "redirected_other_brand".
+	ResolutionStatus string `json:"resolution_status,omitempty"`
+	// Provenance says where the logo and the colors came from.
+	Provenance *BrandProvenance `json:"provenance,omitempty"`
+}
+
+// BrandProvenance says where a profile's logo and colors came from.
+type BrandProvenance struct {
+	// Engine is "visual" or "structured".
+	Engine             string   `json:"engine"`
+	VisualJudge        string   `json:"visual_judge,omitempty"`
+	LogoSource         string   `json:"logo_source,omitempty"`
+	PrimaryColorSource string   `json:"primary_color_source,omitempty"`
+	RegistrySources    []string `json:"registry_sources,omitempty"`
 }
 
 // BrandLogo is a logo, icon or social image found on the site.
@@ -30,6 +46,9 @@ type BrandLogo struct {
 	// Type is "logo", "icon" or "og_image".
 	Type string `json:"type"`
 	Alt  string `json:"alt,omitempty"`
+	// Mode is the background the logo is made for: "light", "dark" or
+	// "has_opaque_background" when it carries its own.
+	Mode string `json:"mode,omitempty"`
 }
 
 // BrandAssets are ready-to-use image URLs for the brand.

@@ -93,11 +93,55 @@ type DestinationEmail struct {
 	Confirmed bool `json:"confirmed"`
 }
 
-// DestinationSlack is a Slack Incoming Webhook destination. The full webhook
-// URL is never returned.
+// DestinationSlack is a Slack channel, through an approved workspace or an
+// Incoming Webhook. Secrets are never returned.
 type DestinationSlack struct {
-	Label     string `json:"label"`
+	Label string `json:"label"`
+	// MaskedURL is the masked webhook URL, or "#channel" for an approved
+	// workspace.
 	MaskedURL string `json:"masked_url"`
+	// AuthMode is "oauth" for a workspace approved in Slack or "webhook" for an
+	// Incoming Webhook URL.
+	AuthMode string `json:"auth_mode,omitempty"`
+	TeamID   string `json:"team_id,omitempty"`
+	TeamName string `json:"team_name,omitempty"`
+	// ChannelID and ChannelName are empty until a channel is chosen.
+	ChannelID   string `json:"channel_id,omitempty"`
+	ChannelName string `json:"channel_name,omitempty"`
+}
+
+// SlackOAuthStartRequest tunes StartSlackOAuth.
+type SlackOAuthStartRequest struct {
+	// ReturnTo is the console path the browser lands on after the approval
+	// (default "/destinations").
+	ReturnTo string `json:"return_to,omitempty"`
+}
+
+// SlackOAuthStart is a one-time link that connects a Slack workspace.
+type SlackOAuthStart struct {
+	AuthorizeURL string    `json:"authorize_url"`
+	ExpiresAt    time.Time `json:"expires_at"`
+}
+
+// SlackChannel is a channel of a connected Slack workspace.
+type SlackChannel struct {
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	IsPrivate bool   `json:"is_private"`
+	IsMember  bool   `json:"is_member"`
+}
+
+// SlackChannels is the answer to SlackChannels.
+type SlackChannels struct {
+	Data []SlackChannel `json:"data"`
+}
+
+// SelectSlackChannelRequest picks the channel of a connected workspace.
+type SelectSlackChannelRequest struct {
+	ChannelID   string `json:"channel_id"`
+	ChannelName string `json:"channel_name"`
+	IsPrivate   *bool  `json:"is_private,omitempty"`
+	Label       string `json:"label,omitempty"`
 }
 
 // CreateDestinationRequest adds an e-mail address or a Slack channel. Set
@@ -257,6 +301,50 @@ func (s *DestinationsService) ResendConfirmation(ctx context.Context, id string,
 	}
 	var out DestinationConfirmationResend
 	if err := s.c.Do(ctx, http.MethodPost, "/v1/destinations/"+pathEscape(id)+"/resend-confirmation", nil, &out, opts...); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// StartSlackOAuth starts connecting a Slack workspace. Open AuthorizeURL in
+// the browser of somebody signed in to this account at app.gainflow.ai; the
+// console then adds a pending Slack destination. Choose its channel there, or
+// with SlackChannels and SelectSlackChannel. It costs nothing.
+func (s *DestinationsService) StartSlackOAuth(ctx context.Context, req *SlackOAuthStartRequest, opts ...RequestOption) (*SlackOAuthStart, error) {
+	if req == nil {
+		req = &SlackOAuthStartRequest{}
+	}
+	var out SlackOAuthStart
+	if err := s.c.Do(ctx, http.MethodPost, "/v1/destinations/slack/oauth/start", req, &out, opts...); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// SlackChannels lists the public channels, and the private ones Gainflow was
+// invited to, of a destination's Slack workspace. It costs nothing.
+func (s *DestinationsService) SlackChannels(ctx context.Context, id string, opts ...RequestOption) (*SlackChannels, error) {
+	if err := requireID("destination", id); err != nil {
+		return nil, err
+	}
+	var out SlackChannels
+	if err := s.c.Do(ctx, http.MethodGet, "/v1/destinations/"+pathEscape(id)+"/slack/channels", nil, &out, opts...); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// SelectSlackChannel picks the channel events go to and turns the destination
+// on. It costs nothing.
+func (s *DestinationsService) SelectSlackChannel(ctx context.Context, id string, req *SelectSlackChannelRequest, opts ...RequestOption) (*Destination, error) {
+	if err := requireID("destination", id); err != nil {
+		return nil, err
+	}
+	if req == nil || req.ChannelID == "" || req.ChannelName == "" {
+		return nil, errors.New("gainflow: SelectSlackChannelRequest needs ChannelID and ChannelName")
+	}
+	var out Destination
+	if err := s.c.Do(ctx, http.MethodPatch, "/v1/destinations/"+pathEscape(id)+"/slack/channel", req, &out, opts...); err != nil {
 		return nil, err
 	}
 	return &out, nil
