@@ -156,6 +156,7 @@ func TestUpdateMonitorRequestJSON(t *testing.T) {
 		{UpdateMonitorRequest{Status: MonitorPaused}, `{"status":"paused"}`},
 		{UpdateMonitorRequest{Name: Ptr("Pricing"), RenderJS: Ptr(false)}, `{"name":"Pricing","render_js":false}`},
 		{UpdateMonitorRequest{ClearParts: true, ClearWebhook: true, DestinationIDs: []string{}}, `{"destination_ids":[],"parts":null,"webhook_id":null}`},
+		{UpdateMonitorRequest{SourceType: "page", ClearRecipe: true}, `{"recipe_id":null,"source_type":"page"}`},
 		{UpdateMonitorRequest{DestinationIDs: []string{"d1"}, IntervalSec: 300}, `{"destination_ids":["d1"],"interval_sec":300}`},
 	}
 	for _, tc := range cases {

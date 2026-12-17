@@ -29,7 +29,7 @@ import (
 )
 
 // Version is the version of this SDK, sent in the User-Agent header.
-const Version = "0.4.0"
+const Version = "0.5.0"
 
 const (
 	// DefaultBaseURL is the Gainflow REST API.

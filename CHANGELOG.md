@@ -4,6 +4,18 @@ All notable changes to this module are listed here. The module follows
 [Semantic Versioning](https://semver.org); until 1.0 a minor version may change
 the API.
 
+## v0.5.0 - 2026-12-17
+
+- Slack workspaces: `Destinations.StartSlackOAuth`, `SlackChannels` and
+  `SelectSlackChannel` connect a workspace in one approval and pick the
+  channel. `DestinationSlack` says how it is connected (`AuthMode`) and names
+  the workspace and channel.
+- `Format: "design_md"` on `BrandBatchRequest` fills `BrandBatchItem.DesignMD`.
+- Brand profiles carry `ResolutionStatus`, `Provenance` and, on each logo, the
+  background it is made for (`Mode`). `BrandMeta` has `ResolutionMode` and
+  `OffsiteSources`.
+- `SourceType`, `RecipeID` and `ClearRecipe` on `UpdateMonitorRequest`.
+
 ## v0.4.0 - 2026-12-15
 
 - Change detection: `ChangeTracking: &gainflow.ChangeTrackingOptions{}` on

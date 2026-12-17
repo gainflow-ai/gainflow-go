@@ -120,12 +120,14 @@ func (s *BrandsService) Lookup(ctx context.Context, req *BrandLookupRequest, opt
 
 // BrandBatchRequest looks up to 25 domains in one call.
 type BrandBatchRequest struct {
-	Domains   []string       `json:"domains"`
-	Include   []BrandInclude `json:"include,omitempty"`
-	Country   string         `json:"country,omitempty"`
-	MaxAgeSec *int           `json:"max_age_sec,omitempty"`
-	Refresh   bool           `json:"refresh,omitempty"`
-	ZDR       bool           `json:"zdr,omitempty"`
+	Domains []string       `json:"domains"`
+	Include []BrandInclude `json:"include,omitempty"`
+	// Format "design_md" also fills BrandBatchItem.DesignMD.
+	Format    string `json:"format,omitempty"`
+	Country   string `json:"country,omitempty"`
+	MaxAgeSec *int   `json:"max_age_sec,omitempty"`
+	Refresh   bool   `json:"refresh,omitempty"`
+	ZDR       bool   `json:"zdr,omitempty"`
 }
 
 // BrandBatchResponse holds one item per domain, in request order.
@@ -144,12 +146,14 @@ type BrandBatchData struct {
 
 // BrandBatchItem is the result for one domain: Data when OK, Error otherwise.
 type BrandBatchItem struct {
-	Domain     string          `json:"domain"`
-	OK         bool            `json:"ok"`
-	Cached     bool            `json:"cached"`
-	StatusCode int             `json:"status_code"`
-	Data       *BrandProfile   `json:"data,omitempty"`
-	Error      *BrandItemError `json:"error,omitempty"`
+	Domain     string        `json:"domain"`
+	OK         bool          `json:"ok"`
+	Cached     bool          `json:"cached"`
+	StatusCode int           `json:"status_code"`
+	Data       *BrandProfile `json:"data,omitempty"`
+	// DesignMD is set when the batch asked for Format "design_md".
+	DesignMD string          `json:"design_md,omitempty"`
+	Error    *BrandItemError `json:"error,omitempty"`
 }
 
 // BrandItemError says why one domain of a batch failed.
@@ -195,9 +199,13 @@ type BrandMeta struct {
 	FetchedAt  time.Time   `json:"fetched_at"`
 	Cached     bool        `json:"cached"`
 	// CacheLayer is "redis", "postgres" or "origin".
-	CacheLayer       string         `json:"cache_layer,omitempty"`
-	Country          string         `json:"country"`
-	Engine           string         `json:"engine,omitempty"`
+	CacheLayer string `json:"cache_layer,omitempty"`
+	Country    string `json:"country"`
+	Engine     string `json:"engine,omitempty"`
+	// ResolutionMode is "offsite_fallback" when the homepage was unavailable
+	// and public sources, listed in OffsiteSources, were used.
+	ResolutionMode   string         `json:"resolution_mode,omitempty"`
+	OffsiteSources   []string       `json:"offsite_sources,omitempty"`
 	CreditsUsed      int            `json:"credits_used"`
 	CreditsBreakdown map[string]int `json:"credits_breakdown,omitempty"`
 	CreditsRemaining *int           `json:"credits_remaining,omitempty"`

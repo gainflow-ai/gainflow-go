@@ -93,12 +93,17 @@ type UpdateMonitorRequest struct {
 	// DestinationIDs replaces the destinations when not nil; an empty,
 	// non-nil slice detaches them all.
 	DestinationIDs []string `json:"destination_ids"`
+	// SourceType is "page", "x_posts", "github_releases" or "status_page".
+	SourceType string `json:"source_type,omitempty"`
+	// RecipeID names the recipe the monitor came from; ClearRecipe removes it.
+	RecipeID string `json:"recipe_id,omitempty"`
 
 	ClearName         bool `json:"-"`
 	ClearPrompt       bool `json:"-"`
 	ClearParts        bool `json:"-"` // watch the whole page again
 	ClearAlertMessage bool `json:"-"`
 	ClearWebhook      bool `json:"-"`
+	ClearRecipe       bool `json:"-"`
 	// Proxy picks how pages are fetched: ProxyAuto (default) moves to a full
 	// browser only when a page needs it, ProxyBasic never does, ProxyStealth
 	// uses it from the start.
@@ -122,7 +127,7 @@ func (r UpdateMonitorRequest) MarshalJSON() ([]byte, error) {
 	null := json.RawMessage("null")
 	for key, clear := range map[string]bool{
 		"name": r.ClearName, "prompt": r.ClearPrompt, "parts": r.ClearParts,
-		"alert_message": r.ClearAlertMessage, "webhook_id": r.ClearWebhook,
+		"alert_message": r.ClearAlertMessage, "webhook_id": r.ClearWebhook, "recipe_id": r.ClearRecipe,
 	} {
 		if clear {
 			fields[key] = null
