@@ -4,6 +4,23 @@ All notable changes to this module are listed here. The module follows
 [Semantic Versioning](https://semver.org); until 1.0 a minor version may change
 the API.
 
+## v0.6.0 - 2026-12-19
+
+- Unified monitor setup (breaking): `Monitors.DryRun` replaces the removed
+  `Monitors.Preview` and `Monitors.Assist` endpoints (`POST /v1/monitors` with
+  `dry_run: true`), returning `MonitorDryRunResponse` (`ProposedMonitor`,
+  `Observed`, `Targets`, `ExampleAlert` and credit estimates).
+- `CreateMonitorRequest` adds `AutoConfigure`, `ExtractSchema` and `DryRun`;
+  `UpdateMonitorRequest` adds `ExtractSchema` and `ClearExtractSchema`;
+  `Monitor` adds `ExtractSchema` and `Observed`; `MonitorPart` adds `Box`
+  (`MonitorPartBox`).
+- `MonitorRecipeResolution` now returns `RecommendedTarget`, `MonitorConfig`,
+  `Observed` and `ExampleAlert` instead of `Preview`, `PreviewID`, `Parts` and
+  `Rule`.
+- `Monitors.EventsBatch` wraps `GET /v1/monitors/events` to read recent events
+  across monitors.
+- `testdata/openapi.json` refreshed to 3.0.0.
+
 ## v0.5.0 - 2026-12-17
 
 - Slack workspaces: `Destinations.StartSlackOAuth`, `SlackChannels` and

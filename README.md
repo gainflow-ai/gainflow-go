@@ -113,12 +113,12 @@ gf.Batches.Get(ctx, id, nil)
 // Monitors
 gf.Monitors.Recipes(ctx)
 gf.Monitors.ResolveRecipe(ctx, "pricing-page", &gainflow.MonitorRecipeResolveRequest{Input: "gainflow.ai"})
-gf.Monitors.Preview(ctx, &gainflow.MonitorPreviewRequest{URL: "https://gainflow.ai/pricing"})
-gf.Monitors.Assist(ctx, &gainflow.MonitorAssistRequest{PreviewID: previewID, Messages: messages})
+gf.Monitors.DryRun(ctx, &gainflow.CreateMonitorRequest{URL: "https://gainflow.ai/pricing", Prompt: "Alert when Starter changes"})
 gf.Monitors.Create(ctx, &gainflow.CreateMonitorRequest{URL: url, IntervalSec: 3600, DestinationIDs: []string{destinationID}})
 gf.Monitors.Update(ctx, id, &gainflow.UpdateMonitorRequest{Status: gainflow.MonitorPaused})
 gf.Monitors.Run(ctx, id)
 gf.Monitors.Events(ctx, id, nil)
+gf.Monitors.EventsBatch(ctx, &gainflow.MonitorBatchEventsParams{MonitorIDs: []string{id}, LimitPerMonitor: 10})
 gf.Monitors.TestAlert(ctx, id, destinationID) // costs nothing
 gf.Monitors.Delete(ctx, id)
 
