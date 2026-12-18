@@ -4,123 +4,120 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"time"
 )
 
-// MonitorPreviewRequest renders a page to choose what to watch on it. Only
-// URL is required.
-type MonitorPreviewRequest struct {
-	URL string `json:"url"`
-	// Country is a two-letter code, such as "US".
-	Country string `json:"country,omitempty"`
-	// RecipeID tunes the suggestions to a recipe from Recipes.
-	RecipeID string `json:"recipe_id,omitempty"`
-	// Proxy picks how pages are fetched: ProxyAuto (default) moves to a full
-	// browser only when a page needs it, ProxyBasic never does, ProxyStealth
-	// uses it from the start.
-	Proxy ProxyMode `json:"proxy,omitempty"`
+// MonitorDryRunResponse is the proposal returned by [MonitorsService.DryRun]
+// without saving a monitor. The live snapshot is cached for 10 minutes so
+// prompt refinements and [MonitorsService.Create] reuse it at 0 extra credits.
+// Text fields the API leaves null decode to an empty string.
+type MonitorDryRunResponse struct {
+	DryRun     bool   `json:"dry_run"`
+	DryRunID   string `json:"dry_run_id"`
+	URL        string `json:"url"`
+	FinalURL   string `json:"final_url"`
+	StatusCode int    `json:"status_code"`
+	Country    string `json:"country"`
+	Title      string `json:"title"`
+	// PageKind is "pricing", "product", "listings", "jobs", "changelog",
+	// "announcements", "status", "social", "releases", "docs", "legal" or
+	// "general".
+	PageKind string `json:"page_kind"`
+	// SourceType is "page", "x_posts", "github_releases" or "status_page".
+	SourceType string `json:"source_type"`
+	// FetchMode is "http", "browser" or "feed".
+	FetchMode                string              `json:"fetch_mode"`
+	ProposedMonitor          MonitorDraftConfig  `json:"proposed_monitor"`
+	Observed                 MonitorObserved     `json:"observed"`
+	Targets                  []MonitorTarget     `json:"targets"`
+	TextPreview              string              `json:"text_preview"`
+	Warnings                 []string            `json:"warnings"`
+	ExampleAlert             MonitorExampleAlert `json:"example_alert"`
+	EstimatedCreditsPerCheck int                 `json:"estimated_credits_per_check"`
+	EstimatedCreditsPerMonth int                 `json:"estimated_credits_per_month"`
+	Cached                   bool                `json:"cached"`
+	Credits                  int                 `json:"credits"`
 }
 
-// MonitorPreview is a rendered page: a screenshot, a map of its visible
-// elements and suggested parts to watch. Pass PreviewID to Assist. Title is
-// empty when the API leaves it null.
-type MonitorPreview struct {
-	PreviewID string `json:"preview_id"`
-	URL       string `json:"url"`
-	FinalURL  string `json:"final_url"`
-	// StatusCode is what the page answered, such as 200 or 404.
-	StatusCode  int                 `json:"status_code"`
-	Title       string              `json:"title"`
-	Screenshot  PreviewScreenshot   `json:"screenshot"`
-	Elements    []PreviewElement    `json:"elements"`
-	Suggestions []PreviewSuggestion `json:"suggestions"`
-	// Cached is true when the preview came from the 10-minute cache (0
-	// credits).
-	Cached                   bool `json:"cached"`
-	Credits                  int  `json:"credits"`
-	EstimatedCreditsPerMonth int  `json:"estimated_credits_per_month"`
+// MonitorDraftConfig is a ready monitor configuration proposed by
+// [MonitorsService.DryRun] or [MonitorsService.ResolveRecipe].
+type MonitorDraftConfig struct {
+	URL  string `json:"url"`
+	Name string `json:"name"`
+	// SourceType is "page", "x_posts", "github_releases" or "status_page".
+	SourceType string `json:"source_type"`
+	// DiffMode is "text", "json" or "semantic".
+	DiffMode      string         `json:"diff_mode"`
+	RenderJS      bool           `json:"render_js"`
+	Proxy         ProxyMode      `json:"proxy"`
+	Country       string         `json:"country,omitempty"`
+	IntervalSec   int            `json:"interval_sec"`
+	When          MonitorWhen    `json:"when"`
+	Parts         []MonitorPart  `json:"parts,omitempty"`
+	ExtractSchema map[string]any `json:"extract_schema,omitempty"`
+	Prompt        string         `json:"prompt,omitempty"`
+	RecipeID      string         `json:"recipe_id,omitempty"`
 }
 
-// PreviewScreenshot is a short-lived signed URL of the page rendered 1280
-// pixels wide.
-type PreviewScreenshot struct {
-	URL    string  `json:"url"`
-	Width  int     `json:"width"`
-	Height int     `json:"height"`
-	Scale  float64 `json:"scale"`
-}
-
-// PreviewElement is one visible element of a previewed page.
-type PreviewElement struct {
+// MonitorTarget is one detected watch option on a page, such as plan prices or
+// changelog entries, with its ready MonitorConfig and example alert.
+type MonitorTarget struct {
 	ID string `json:"id"`
-	// Kind is "heading", "price", "list_item", "paragraph", "cell", "button",
-	// "card", "link" or "text".
-	Kind     string     `json:"kind"`
-	Text     string     `json:"text"`
-	Selector string     `json:"selector"`
-	Box      PreviewBox `json:"box"`
-	// ParentID is the enclosing card element, or empty.
-	ParentID string `json:"parent_id"`
-	// Label is a readable part label, such as "Pro price".
-	Label string `json:"label,omitempty"`
-	// Key is a part key, such as "pro_price", ready for MonitorPart.Key.
-	Key string `json:"key,omitempty"`
+	// Kind is "prices", "listings", "jobs", "entries", "status", "posts",
+	// "releases", "metrics", "headline" or "page".
+	Kind        string `json:"kind"`
+	Title       string `json:"title"`
+	Description string `json:"description"`
+	// Strategy is "feed", "parts", "structured" or "page".
+	Strategy                 string              `json:"strategy"`
+	Recommended              bool                `json:"recommended"`
+	SelectableItems          bool                `json:"selectable_items"`
+	Items                    []MonitorTargetItem `json:"items"`
+	TotalDetected            int                 `json:"total_detected"`
+	MonitorConfig            MonitorDraftConfig  `json:"monitor_config"`
+	ExampleAlert             MonitorExampleAlert `json:"example_alert"`
+	EstimatedCreditsPerCheck int                 `json:"estimated_credits_per_check"`
+	EstimatedCreditsPerMonth int                 `json:"estimated_credits_per_month"`
 }
 
-// PreviewBox is an element's position on the screenshot, in pixels.
-type PreviewBox struct {
-	X float64 `json:"x"`
-	Y float64 `json:"y"`
-	W float64 `json:"w"`
-	H float64 `json:"h"`
+// MonitorTargetItem is one detected item inside a [MonitorTarget]. Text fields
+// the API leaves null decode to an empty string.
+type MonitorTargetItem struct {
+	ID       string `json:"id"`
+	Label    string `json:"label"`
+	Value    string `json:"value"`
+	Date     string `json:"date,omitempty"`
+	URL      string `json:"url,omitempty"`
+	Selector string `json:"selector,omitempty"`
+	PartKey  string `json:"part_key,omitempty"`
 }
 
-// PreviewSuggestion is a group of elements worth watching.
-type PreviewSuggestion struct {
-	Label      string   `json:"label"`
-	ElementIDs []string `json:"element_ids"`
-	Why        string   `json:"why"`
+// MonitorObserved is the latest snapshot of what a monitor watches right now.
+// Text fields the API leaves null decode to an empty string.
+type MonitorObserved struct {
+	// Strategy is "feed", "parts", "structured" or "page".
+	Strategy string `json:"strategy"`
+	// PageKind is "pricing", "product", "listings", "jobs", "changelog",
+	// "announcements", "status", "social", "releases", "docs", "legal",
+	// "general" or empty.
+	PageKind string `json:"page_kind,omitempty"`
+	// FetchMode is "http", "browser", "feed" or empty.
+	FetchMode     string                 `json:"fetch_mode,omitempty"`
+	ObservedAt    *time.Time             `json:"observed_at"`
+	Values        []MonitorObservedValue `json:"values"`
+	TotalDetected int                    `json:"total_detected"`
+	TextPreview   string                 `json:"text_preview,omitempty"`
+	Warnings      []string               `json:"warnings,omitempty"`
 }
 
-// MonitorAssistRequest asks the setup assistant to refine what a monitor
-// watches. Only PreviewID is required.
-type MonitorAssistRequest struct {
-	PreviewID string `json:"preview_id"`
-	// Messages is the conversation so far, up to 40 turns.
-	Messages []MonitorAssistMessage `json:"messages,omitempty"`
-	// State is the setup the assistant should start from.
-	State *MonitorAssistState `json:"state,omitempty"`
-}
-
-// MonitorAssistMessage is one turn of the setup conversation.
-type MonitorAssistMessage struct {
-	// Role is "user" or "assistant".
-	Role    string `json:"role"`
-	Content string `json:"content"`
-}
-
-// MonitorAssistState is a monitor setup in progress.
-type MonitorAssistState struct {
-	Parts []MonitorPart `json:"parts,omitempty"`
-	// Rule is an alert rule in plain words, or empty.
-	Rule    string      `json:"rule,omitempty"`
-	When    MonitorWhen `json:"when,omitempty"`
-	Ignored []string    `json:"ignored,omitempty"`
-}
-
-// MonitorAssistResponse is the assistant's reply and the updated setup.
-type MonitorAssistResponse struct {
-	Reply string `json:"reply"`
-	// TurnsRemaining counts down from 20 per preview.
-	TurnsRemaining int                   `json:"turns_remaining"`
-	State          MonitorAssistState    `json:"state"`
-	Now            []MonitorCurrentValue `json:"now"`
-	ExampleAlert   MonitorExampleAlert   `json:"example_alert"`
-}
-
-// MonitorCurrentValue is the current value of a watched part.
-type MonitorCurrentValue struct {
+// MonitorObservedValue is one observed value captured for a monitor. Text
+// fields the API leaves null decode to an empty string.
+type MonitorObservedValue struct {
+	Key   string `json:"key"`
 	Label string `json:"label"`
 	Value string `json:"value"`
+	URL   string `json:"url,omitempty"`
+	Date  string `json:"date,omitempty"`
 }
 
 // MonitorExampleAlert is what an alert for this setup would say.
@@ -164,21 +161,20 @@ type MonitorRecipeResolveRequest struct {
 	Proxy ProxyMode `json:"proxy,omitempty"`
 }
 
-// MonitorRecipeResolution is a ready monitor setup from a recipe: pass its
-// fields to [MonitorsService.Create]. Text fields the API leaves null decode
-// to an empty string.
+// MonitorRecipeResolution is a ready monitor setup from a recipe: pass fields
+// from MonitorConfig to [MonitorsService.Create]. Text fields the API leaves
+// null decode to an empty string.
 type MonitorRecipeResolution struct {
 	RecipeID string   `json:"recipe_id"`
 	URLs     []string `json:"urls"`
 	// SourceType is "page", "x_posts", "github_releases" or "status_page".
-	SourceType string `json:"source_type"`
-	PreviewID  string `json:"preview_id"`
-	// Preview is the rendered page, nil for feed recipes.
-	Preview     *MonitorPreview      `json:"preview"`
-	Parts       []MonitorPart        `json:"parts"`
-	Rule        string               `json:"rule"`
-	IntervalSec int                  `json:"interval_sec"`
-	Now         []MonitorRecipeValue `json:"now"`
+	SourceType        string               `json:"source_type"`
+	RecommendedTarget *MonitorTarget       `json:"recommended_target"`
+	MonitorConfig     MonitorDraftConfig   `json:"monitor_config"`
+	Observed          MonitorObserved      `json:"observed"`
+	Now               []MonitorRecipeValue `json:"now"`
+	ExampleAlert      MonitorExampleAlert  `json:"example_alert"`
+	IntervalSec       int                  `json:"interval_sec"`
 	// EstimatedCreditsPerMonth is the expected monthly cost of the monitor.
 	EstimatedCreditsPerMonth int `json:"estimated_credits_per_month"`
 }
@@ -192,27 +188,18 @@ type MonitorRecipeValue struct {
 	Date  string `json:"date,omitempty"`
 }
 
-// Preview renders a page and maps its visible elements, to choose what a
-// monitor watches. It costs 1 credit (0 when cached for 10 minutes).
-func (s *MonitorsService) Preview(ctx context.Context, req *MonitorPreviewRequest, opts ...RequestOption) (*MonitorPreview, error) {
+// DryRun inspects a live page and returns a proposed monitor setup, observed
+// values and credit estimate without saving a monitor. The snapshot is cached
+// for 10 minutes so prompt refinements and [MonitorsService.Create] reuse it
+// at 0 extra credits.
+func (s *MonitorsService) DryRun(ctx context.Context, req *CreateMonitorRequest, opts ...RequestOption) (*MonitorDryRunResponse, error) {
 	if req == nil || req.URL == "" {
-		return nil, errors.New("gainflow: MonitorPreviewRequest.URL is required")
+		return nil, errors.New("gainflow: CreateMonitorRequest.URL is required")
 	}
-	var out MonitorPreview
-	if err := s.c.Do(ctx, http.MethodPost, "/v1/monitors/preview", req, &out, opts...); err != nil {
-		return nil, err
-	}
-	return &out, nil
-}
-
-// Assist refines a monitor setup from a preview in plain words. It costs
-// nothing and allows 20 turns per preview.
-func (s *MonitorsService) Assist(ctx context.Context, req *MonitorAssistRequest, opts ...RequestOption) (*MonitorAssistResponse, error) {
-	if req == nil || req.PreviewID == "" {
-		return nil, errors.New("gainflow: MonitorAssistRequest.PreviewID is required")
-	}
-	var out MonitorAssistResponse
-	if err := s.c.Do(ctx, http.MethodPost, "/v1/monitors/assist", req, &out, opts...); err != nil {
+	body := *req
+	body.DryRun = true
+	var out MonitorDryRunResponse
+	if err := s.c.Do(ctx, http.MethodPost, "/v1/monitors", &body, &out, opts...); err != nil {
 		return nil, err
 	}
 	return &out, nil
@@ -227,8 +214,9 @@ func (s *MonitorsService) Recipes(ctx context.Context, opts ...RequestOption) (*
 	return &out, nil
 }
 
-// ResolveRecipe turns a recipe input, such as a site or owner/repo, into
-// watch URLs, parts, an interval and a monthly credit estimate.
+// ResolveRecipe turns a recipe input, such as a site or owner/repo, into a
+// ready monitor configuration, observed values, an example alert and a monthly
+// credit estimate.
 func (s *MonitorsService) ResolveRecipe(ctx context.Context, recipeID string, req *MonitorRecipeResolveRequest, opts ...RequestOption) (*MonitorRecipeResolution, error) {
 	if err := requireID("monitor recipe", recipeID); err != nil {
 		return nil, err

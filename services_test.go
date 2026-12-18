@@ -157,6 +157,8 @@ func TestUpdateMonitorRequestJSON(t *testing.T) {
 		{UpdateMonitorRequest{Name: Ptr("Pricing"), RenderJS: Ptr(false)}, `{"name":"Pricing","render_js":false}`},
 		{UpdateMonitorRequest{ClearParts: true, ClearWebhook: true, DestinationIDs: []string{}}, `{"destination_ids":[],"parts":null,"webhook_id":null}`},
 		{UpdateMonitorRequest{SourceType: "page", ClearRecipe: true}, `{"recipe_id":null,"source_type":"page"}`},
+		{UpdateMonitorRequest{ExtractSchema: map[string]any{"type": "object"}}, `{"extract_schema":{"type":"object"}}`},
+		{UpdateMonitorRequest{ClearExtractSchema: true}, `{"extract_schema":null}`},
 		{UpdateMonitorRequest{DestinationIDs: []string{"d1"}, IntervalSec: 300}, `{"destination_ids":["d1"],"interval_sec":300}`},
 	}
 	for _, tc := range cases {
@@ -168,13 +170,16 @@ func TestUpdateMonitorRequestJSON(t *testing.T) {
 }
 
 func TestMonitorsRoutes(t *testing.T) {
-	monitor := `{"id":"m1","name":null,"url":"https://gainflow.ai/pricing","interval_sec":3600,"diff_mode":"text","render_js":false,"prompt":null,"country":"US","webhook_id":null,"status":"active","baseline_status":"pending","last_checked_at":null,"next_run_at":"2026-12-11T11:00:00Z","created_at":"2026-12-11T10:00:00Z"}`
+	monitor := `{"id":"m1","name":null,"url":"https://gainflow.ai/pricing","interval_sec":3600,"diff_mode":"text","render_js":false,"prompt":null,"country":"US","webhook_id":null,"status":"active","baseline_status":"ready","last_checked_at":"2026-12-11T10:00:00Z","next_run_at":"2026-12-11T11:00:00Z","created_at":"2026-12-11T10:00:00Z",
+		"observed":{"strategy":"parts","fetch_mode":"http","observed_at":"2026-12-11T10:00:00Z","values":[{"key":"pro","label":"Pro","value":"$49"}],"total_detected":1}}`
 	c, reqs, _ := fakeAPI(t, func(w http.ResponseWriter, r *http.Request, _ int) {
 		switch {
 		case r.URL.Path == "/v1/monitors/m1/run":
 			writeJSON(w, 202, `{"monitor_id":"m1","status":"queued","slot_at":"2026-12-11T10:05:00Z"}`)
 		case r.URL.Path == "/v1/monitors/m1/test-alert":
 			writeJSON(w, 202, `{"delivery_id":"d","monitor_id":"m1","destination_id":"dest","status":"queued"}`)
+		case r.URL.Path == "/v1/monitors/events":
+			writeJSON(w, 200, `{"data":[{"id":"e2","monitor_id":"m1","slot_at":"2026-12-11T10:05:00Z","change_type":"healed","content_hash":"h","credits_breakdown":{"base":1},"diff_summary":null,"created_at":"2026-12-11T10:05:01Z"}]}`)
 		case r.URL.Path == "/v1/monitors/m1/events":
 			writeJSON(w, 200, `{"data":[{"id":"e1","monitor_id":"m1","slot_at":"2026-12-11T10:05:00Z","change_type":"changed","content_hash":"h","credits_breakdown":null,"diff_summary":{"added_count":1},
 				"fields":{"pro":{"label":"Pro","before":"$49","after":"$39","changed":true,"direction":"down","number_before":49,"number_after":39,"alert":true}},"created_at":"2026-12-11T10:05:01Z"}],"has_more":false,"next_cursor":null}`)
@@ -186,13 +191,17 @@ func TestMonitorsRoutes(t *testing.T) {
 	})
 	ctx := context.Background()
 	m, err := c.Monitors.Create(ctx, &CreateMonitorRequest{
-		URL:          "https://gainflow.ai/pricing",
-		Parts:        []MonitorPart{{Key: "pro", Label: "Pro", Selector: "[data-plan=pro] .price"}},
-		When:         WhenNumberDown,
-		AlertMessage: &MonitorAlertMessage{Style: "before_after"},
+		URL:           "https://gainflow.ai/pricing",
+		Parts:         []MonitorPart{{Key: "pro", Label: "Pro", Selector: "[data-plan=pro] .price", Box: &MonitorPartBox{X: 10, Y: 20, W: 80, H: 30}}},
+		When:          WhenNumberDown,
+		AlertMessage:  &MonitorAlertMessage{Style: "before_after"},
+		AutoConfigure: Ptr(false),
 	})
-	if err != nil || m.ID != "m1" || m.LastCheckedAt != nil || m.Name != "" {
+	if err != nil || m.ID != "m1" || m.LastCheckedAt == nil || m.Name != "" || m.Observed == nil || m.Observed.Values[0].Value != "$49" || m.Observed.ObservedAt == nil {
 		t.Fatalf("create %+v %v", m, err)
+	}
+	if (*reqs)[0].body["auto_configure"] != false {
+		t.Fatalf("auto_configure not sent: %v", (*reqs)[0].body)
 	}
 	if _, err := c.Monitors.Update(ctx, "m1", &UpdateMonitorRequest{Status: MonitorPaused}); err != nil {
 		t.Fatal(err)
@@ -210,6 +219,20 @@ func TestMonitorsRoutes(t *testing.T) {
 	events, err := c.Monitors.Events(ctx, "m1", &ListParams{Limit: 5})
 	if err != nil || events.Data[0].Fields["pro"].NumberAfter == nil || *events.Data[0].Fields["pro"].NumberAfter != 39 {
 		t.Fatalf("events %+v %v", events, err)
+	}
+	batchEvents, err := c.Monitors.EventsBatch(ctx, &MonitorBatchEventsParams{
+		MonitorIDs:      []string{"m1", "m2"},
+		LimitPerMonitor: 10,
+		Cursor:          "c1",
+	})
+	if err != nil || len(batchEvents.Data) != 1 || batchEvents.Data[0].ChangeType != "healed" {
+		t.Fatalf("events batch %+v %v", batchEvents, err)
+	}
+	if r := (*reqs)[5]; r.method != "GET" || r.path != "/v1/monitors/events" || r.query != "cursor=c1&limit_per_monitor=10&monitor_ids=m1&monitor_ids=m2" {
+		t.Fatalf("events batch request %+v", r)
+	}
+	if _, err := c.Monitors.EventsBatch(ctx, nil); err != nil || (*reqs)[6].query != "" {
+		t.Fatalf("events batch without params: %v %q", err, (*reqs)[6].query)
 	}
 	del, err := c.Monitors.Delete(ctx, "m1")
 	if err != nil || !del.Deleted {
