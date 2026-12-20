@@ -160,6 +160,8 @@ fmt.Println(brand.Data.KYB.MCC.Code, brand.Data.KYB.MCC.RiskTier, brand.Data.KYB
 
 A lookup costs 5 credits with the KYB audit included, and a lookup whose site cannot be read costs nothing. `LogoURL` builds an image URL on `img.gainflow.ai` without a request or an API key.
 
+[Preview a company logo](https://gainflow.ai/tools/logo-api) before adding it to your app. The [logo guide](https://docs.gainflow.ai/guides/company-logo-api) covers publishable tokens and attribution. If you have a full URL, see the [brand lookup request and response](https://docs.gainflow.ai/api-reference/brands/look-up-a-brand).
+
 ## Crawls and batches
 
 Crawls and batches run in the background. Poll until the status is done, or pass a `WebhookID`:
