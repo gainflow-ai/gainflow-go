@@ -112,6 +112,7 @@ type ScrapeMeta struct {
 	CreditsBreakdown *CreditsBreakdown `json:"credits_breakdown,omitempty"`
 	CreditsRemaining *int              `json:"credits_remaining,omitempty"`
 	DurationMS       int               `json:"duration_ms"`
+	Warnings         []string          `json:"warnings,omitempty"`
 }
 
 // Scrape reads one page or PDF as it is now. Accepts [WithIdempotencyKey].
@@ -135,6 +136,13 @@ type MapRequest struct {
 	Limit             int    `json:"limit,omitempty"`
 	IncludeSubdomains bool   `json:"include_subdomains,omitempty"`
 	Country           string `json:"country,omitempty"`
+	// Sitemap controls sitemap usage: "include" (default), "skip" or "only".
+	Sitemap               string   `json:"sitemap,omitempty"`
+	IncludePaths          []string `json:"include_paths,omitempty"`
+	ExcludePaths          []string `json:"exclude_paths,omitempty"`
+	IgnoreQueryParameters bool     `json:"ignore_query_parameters,omitempty"`
+	// MaxAgeSec accepts a cached map up to this old (default 3600).
+	MaxAgeSec *int `json:"max_age_sec,omitempty"`
 }
 
 // MapResponse is the list of URLs found on a site.
@@ -153,6 +161,7 @@ type MapData struct {
 type CallMeta struct {
 	RequestID        string    `json:"request_id"`
 	FetchedAt        time.Time `json:"fetched_at"`
+	Cached           bool      `json:"cached,omitempty"`
 	CreditsUsed      int       `json:"credits_used"`
 	CreditsRemaining *int      `json:"credits_remaining,omitempty"`
 	DurationMS       int       `json:"duration_ms"`

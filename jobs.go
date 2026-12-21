@@ -10,6 +10,13 @@ import (
 // CrawlsService follows links from a start URL and reads every page it finds.
 type CrawlsService struct{ c *Client }
 
+// JobWebhook configures an ephemeral per-job HTTPS callback signed with the
+// one-time webhook_secret returned on creation.
+type JobWebhook struct {
+	URL    string   `json:"url"`
+	Events []string `json:"events,omitempty"`
+}
+
 // CreateCrawlRequest starts a crawl. Only URL is required.
 type CreateCrawlRequest struct {
 	URL string `json:"url"`
@@ -25,9 +32,12 @@ type CreateCrawlRequest struct {
 	OnlyMainContent       *bool          `json:"only_main_content,omitempty"`
 	Country               string         `json:"country,omitempty"`
 	MaxAgeSec             *int           `json:"max_age_sec,omitempty"`
+	// ZDR skips caching and result retention (Scale and Enterprise plans).
+	ZDR bool `json:"zdr,omitempty"`
 	// WebhookID receives crawl.completed.
-	WebhookID      string   `json:"webhook_id,omitempty"`
-	DestinationIDs []string `json:"destination_ids,omitempty"`
+	WebhookID      string      `json:"webhook_id,omitempty"`
+	Webhook        *JobWebhook `json:"webhook,omitempty"`
+	DestinationIDs []string    `json:"destination_ids,omitempty"`
 	// Proxy picks how pages are fetched: ProxyAuto (default) moves to a full
 	// browser only when a page needs it, ProxyBasic never does, ProxyStealth
 	// uses it from the start.
@@ -46,6 +56,8 @@ type CrawlSummary struct {
 	FailedPages     int        `json:"failed_pages"`
 	CreatedAt       time.Time  `json:"created_at"`
 	CompletedAt     *time.Time `json:"completed_at"`
+	// WebhookSecret is returned once on creation when an inline Webhook was set.
+	WebhookSecret string `json:"webhook_secret,omitempty"`
 	// Proxy is the fetch mode the job was created with.
 	Proxy ProxyMode `json:"proxy,omitempty"`
 }
@@ -123,18 +135,21 @@ type BatchesService struct{ c *Client }
 
 // CreateBatchRequest starts a batch. Only URLs is required.
 type CreateBatchRequest struct {
-	URLs             []string          `json:"urls"`
-	Formats          []ScrapeFormat    `json:"formats,omitempty"`
-	OnlyMainContent  *bool             `json:"only_main_content,omitempty"`
-	IncludeSelectors []string          `json:"include_selectors,omitempty"`
-	ExcludeSelectors []string          `json:"exclude_selectors,omitempty"`
-	Parse            map[string]string `json:"parse,omitempty"`
-	Country          string            `json:"country,omitempty"`
-	MaxAgeSec        *int              `json:"max_age_sec,omitempty"`
-	ZDR              bool              `json:"zdr,omitempty"`
+	URLs              []string          `json:"urls"`
+	CustomIDs         []*string         `json:"custom_ids,omitempty"`
+	IgnoreInvalidURLs bool              `json:"ignore_invalid_urls,omitempty"`
+	Formats           []ScrapeFormat    `json:"formats,omitempty"`
+	OnlyMainContent   *bool             `json:"only_main_content,omitempty"`
+	IncludeSelectors  []string          `json:"include_selectors,omitempty"`
+	ExcludeSelectors  []string          `json:"exclude_selectors,omitempty"`
+	Parse             map[string]string `json:"parse,omitempty"`
+	Country           string            `json:"country,omitempty"`
+	MaxAgeSec         *int              `json:"max_age_sec,omitempty"`
+	ZDR               bool              `json:"zdr,omitempty"`
 	// WebhookID receives batch.completed.
-	WebhookID      string   `json:"webhook_id,omitempty"`
-	DestinationIDs []string `json:"destination_ids,omitempty"`
+	WebhookID      string      `json:"webhook_id,omitempty"`
+	Webhook        *JobWebhook `json:"webhook,omitempty"`
+	DestinationIDs []string    `json:"destination_ids,omitempty"`
 	// Proxy picks how pages are fetched: ProxyAuto (default) moves to a full
 	// browser only when a page needs it, ProxyBasic never does, ProxyStealth
 	// uses it from the start.
@@ -151,8 +166,11 @@ type BatchSummary struct {
 	TotalItems     int        `json:"total_items"`
 	CompletedItems int        `json:"completed_items"`
 	FailedItems    int        `json:"failed_items"`
+	InvalidURLs    []string   `json:"invalid_urls,omitempty"`
 	CreatedAt      time.Time  `json:"created_at"`
 	CompletedAt    *time.Time `json:"completed_at"`
+	// WebhookSecret is returned once on creation when an inline Webhook was set.
+	WebhookSecret string `json:"webhook_secret,omitempty"`
 	// Proxy is the fetch mode the job was created with.
 	Proxy ProxyMode `json:"proxy,omitempty"`
 }
@@ -169,6 +187,7 @@ type BatchDetail struct {
 type BatchItem struct {
 	ItemIndex int    `json:"item_index"`
 	URL       string `json:"url"`
+	CustomID  string `json:"custom_id,omitempty"`
 	// Status is "queued", "completed", "failed" or "canceled".
 	Status           string            `json:"status"`
 	HTTPStatus       *int              `json:"http_status"`

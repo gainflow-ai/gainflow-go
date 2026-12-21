@@ -44,8 +44,9 @@ const (
 
 // LinkItem is a link found on a page.
 type LinkItem struct {
-	URL  string `json:"url"`
-	Text string `json:"text,omitempty"`
+	URL   string `json:"url"`
+	Text  string `json:"text,omitempty"`
+	Title string `json:"title,omitempty"`
 }
 
 // ImageItem is an image found on a page.
