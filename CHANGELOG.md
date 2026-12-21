@@ -4,6 +4,15 @@ All notable changes to this module are listed here. The module follows
 [Semantic Versioning](https://semver.org); until 1.0 a minor version may change
 the API.
 
+## v0.6.1 - 2026-12-21
+
+- `Webhooks.AllDeliveries` (`GET /v1/webhooks/deliveries`) with
+  `AccountWebhookDelivery` and `WebhookDeliveriesParams` for full OpenAPI
+  operation parity.
+- `MonitorEvent.MatchedParts()` helper reading `diff_summary["matched_parts"]`
+  for deterministic rule alerts, plus refreshed vendored OpenAPI spec and
+  updated README examples (`DryRun`, `EventsBatch`, `Threshold`).
+
 ## v0.6.0 - 2026-12-21
 
 - Monitor rule engine: `Threshold` (`MonitorThresholdInput`) and `ExtractSchema`
