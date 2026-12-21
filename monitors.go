@@ -191,20 +191,48 @@ type Monitor struct {
 }
 
 // MonitorEvent is one check of a monitor: its first copy, a change, a missing
-// part or an error.
+// part, a healed selector, or an error.
 type MonitorEvent struct {
 	ID        string    `json:"id"`
 	MonitorID string    `json:"monitor_id"`
 	SlotAt    time.Time `json:"slot_at"`
-	// ChangeType is "baseline", "changed", "part_missing" or "error".
+	// ChangeType is "baseline", "changed", "healed", "part_missing" or "error".
 	ChangeType       string            `json:"change_type"`
 	ContentHash      string            `json:"content_hash"`
 	CreditsBreakdown *CreditsBreakdown `json:"credits_breakdown"`
 	// DiffSummary details the change; its keys depend on the diff mode.
+	// For deterministic rules, "matched_parts" lists the keys that satisfied the rule
+	// alongside a field-named "summary".
 	DiffSummary map[string]any          `json:"diff_summary"`
 	Changed     []string                `json:"changed,omitempty"`
 	Fields      map[string]MonitorField `json:"fields,omitempty"`
 	CreatedAt   time.Time               `json:"created_at"`
+}
+
+// MatchedParts returns the watched part or structured field keys reported in
+// DiffSummary["matched_parts"] when a deterministic rule satisfied an alert.
+func (e *MonitorEvent) MatchedParts() []string {
+	if e == nil || e.DiffSummary == nil {
+		return nil
+	}
+	raw, ok := e.DiffSummary["matched_parts"]
+	if !ok || raw == nil {
+		return nil
+	}
+	switch v := raw.(type) {
+	case []string:
+		return append([]string(nil), v...)
+	case []any:
+		out := make([]string, 0, len(v))
+		for _, item := range v {
+			if s, ok := item.(string); ok {
+				out = append(out, s)
+			}
+		}
+		return out
+	default:
+		return nil
+	}
 }
 
 // MonitorField is one watched part before and after a check.

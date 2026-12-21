@@ -53,7 +53,7 @@ type WebhookDelivery struct {
 	ID        string           `json:"id"`
 	EventType WebhookEventType `json:"event_type"`
 	EventID   string           `json:"event_id"`
-	// Status is "pending", "delivered" or "failed".
+	// Status is "pending", "delivered", "coalesced" or "failed".
 	Status         string     `json:"status"`
 	Attempts       int        `json:"attempts"`
 	LastStatusCode *int       `json:"last_status_code"`
@@ -61,6 +61,20 @@ type WebhookDelivery struct {
 	NextRetryAt    *time.Time `json:"next_retry_at"`
 	DeliveredAt    *time.Time `json:"delivered_at"`
 	CreatedAt      time.Time  `json:"created_at"`
+}
+
+// AccountWebhookDelivery is one delivery attempt returned across all account webhooks.
+type AccountWebhookDelivery struct {
+	WebhookDelivery
+	WebhookID string `json:"webhook_id"`
+	URL       string `json:"url"`
+}
+
+// WebhookDeliveriesParams filters [WebhooksService.AllDeliveries].
+type WebhookDeliveriesParams struct {
+	WebhookID string
+	Limit     int
+	Cursor    string
 }
 
 // WebhookDeleted is the answer to Delete.
@@ -110,6 +124,22 @@ func (s *WebhooksService) Deliveries(ctx context.Context, id string, params *Lis
 	var out Page[WebhookDelivery]
 	path := withQuery("/v1/webhooks/"+pathEscape(id)+"/deliveries", listQuery(params))
 	if err := s.c.Do(ctx, http.MethodGet, path, nil, &out, opts...); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// AllDeliveries lists delivery attempts across all account webhook endpoints, newest first.
+func (s *WebhooksService) AllDeliveries(ctx context.Context, params *WebhookDeliveriesParams, opts ...RequestOption) (*Page[AccountWebhookDelivery], error) {
+	q := listQuery(nil)
+	if params != nil {
+		q = listQuery(&ListParams{Limit: params.Limit, Cursor: params.Cursor})
+		if params.WebhookID != "" {
+			q.Set("webhook_id", params.WebhookID)
+		}
+	}
+	var out Page[AccountWebhookDelivery]
+	if err := s.c.Do(ctx, http.MethodGet, withQuery("/v1/webhooks/deliveries", q), nil, &out, opts...); err != nil {
 		return nil, err
 	}
 	return &out, nil

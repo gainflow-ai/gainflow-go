@@ -66,3 +66,34 @@ func TestMonitorRulesSerializationAndDecoding(t *testing.T) {
 		t.Fatalf("health/version mismatch: %s %d", m.HealthStatus, m.ConfigVersion)
 	}
 }
+
+func TestMonitorEventMatchedPartsAndAllWebhookDeliveries(t *testing.T) {
+	var ev MonitorEvent
+	if err := json.Unmarshal([]byte(`{
+		"id":"ev-1","monitor_id":"m1","slot_at":"2026-12-21T12:00:00Z","change_type":"changed",
+		"content_hash":"h1","diff_summary":{"summary":"Product B is In stock (contains \"In stock\").","matched_parts":["product_b"]},
+		"changed":["product_b"],"created_at":"2026-12-21T12:00:02Z"
+	}`), &ev); err != nil {
+		t.Fatal(err)
+	}
+	got := ev.MatchedParts()
+	if len(got) != 1 || got[0] != "product_b" {
+		t.Fatalf("MatchedParts = %v, want [product_b]", got)
+	}
+
+	var gotPath string
+	c, _, _ := fakeAPI(t, func(w http.ResponseWriter, r *http.Request, _ int) {
+		gotPath = r.URL.RequestURI()
+		writeJSON(w, 200, `{"data":[{"id":"d1","webhook_id":"wh-1","url":"https://example.com/hook","event_type":"monitor.changed","event_id":"ev-1","status":"delivered","attempts":1,"last_status_code":200,"last_error":"","next_retry_at":null,"delivered_at":"2026-12-21T12:00:04Z","created_at":"2026-12-21T12:00:02Z"}],"has_more":false,"next_cursor":""}`)
+	})
+	page, err := c.Webhooks.AllDeliveries(context.Background(), &WebhookDeliveriesParams{WebhookID: "wh-1", Limit: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gotPath != "/v1/webhooks/deliveries?limit=10&webhook_id=wh-1" {
+		t.Fatalf("unexpected request URI: %s", gotPath)
+	}
+	if len(page.Data) != 1 || page.Data[0].WebhookID != "wh-1" {
+		t.Fatalf("unexpected deliveries: %+v", page.Data)
+	}
+}
