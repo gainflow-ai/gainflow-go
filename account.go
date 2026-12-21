@@ -153,26 +153,29 @@ type BillingPrices struct {
 // BillingPlan is a subscription plan. UnitAmount is in the currency's minor
 // unit (cents).
 type BillingPlan struct {
-	Key                   string `json:"key"`
-	PriceKey              string `json:"price_key"`
-	Name                  string `json:"name"`
-	UnitAmount            int    `json:"unit_amount"`
-	Currency              string `json:"currency"`
-	Interval              string `json:"interval"`
-	Credits               int    `json:"credits"`
-	CreditsPeriod         string `json:"credits_period"`
-	RateLimitPerMinute    *int   `json:"rate_limit_per_minute"`
-	MaxConcurrentRequests *int   `json:"max_concurrent_requests,omitempty"`
-	ZDRIncluded           bool   `json:"zdr_included,omitempty"`
+	Key                        string `json:"key"`
+	PriceKey                   string `json:"price_key"`
+	Name                       string `json:"name"`
+	UnitAmount                 int    `json:"unit_amount"`
+	Currency                   string `json:"currency"`
+	Interval                   string `json:"interval"`
+	Credits                    int    `json:"credits"`
+	CreditsPeriod              string `json:"credits_period"`
+	RateLimitPerMinute         *int   `json:"rate_limit_per_minute"`
+	MaxConcurrentRequests      *int   `json:"max_concurrent_requests,omitempty"`
+	ZDRIncluded                bool   `json:"zdr_included,omitempty"`
+	LogoCDNMonthlyRequests     int    `json:"logo_cdn_monthly_requests,omitempty"`
+	LogoCDNAttributionRequired bool   `json:"logo_cdn_attribution_required,omitempty"`
 }
 
 // BillingPack is a one-time credit pack.
 type BillingPack struct {
-	Key        string `json:"key"`
-	Name       string `json:"name"`
-	UnitAmount int    `json:"unit_amount"`
-	Currency   string `json:"currency"`
-	Credits    int    `json:"credits"`
+	Key           string `json:"key"`
+	Name          string `json:"name"`
+	UnitAmount    int    `json:"unit_amount"`
+	Currency      string `json:"currency"`
+	Credits       int    `json:"credits"`
+	CreditsPeriod string `json:"credits_period,omitempty"`
 }
 
 // Prices lists plans and credit packs. It costs nothing.

@@ -256,67 +256,45 @@ func TestAccountAlerts(t *testing.T) {
 	}
 }
 
-const previewJSON = `{"preview_id":"p1","url":"https://gainflow.ai/pricing","final_url":"https://gainflow.ai/pricing","title":null,
-	"screenshot":{"url":"https://storage.gainflow.ai/p1.png","width":1280,"height":2400,"scale":1},
-	"elements":[{"id":"e1","kind":"price","text":"$49","selector":"[data-plan=pro] .price","box":{"x":10,"y":20.5,"w":80,"h":30},"parent_id":"e0","label":"Pro price","key":"pro_price"}],
-	"suggestions":[{"label":"Plan prices","element_ids":["e1"],"why":"Prices change"}],"cached":false,"credits":1,"estimated_credits_per_month":720}`
-
 func TestMonitorSetupRoutes(t *testing.T) {
 	c, reqs, _ := fakeAPI(t, func(w http.ResponseWriter, r *http.Request, _ int) {
 		switch r.URL.Path {
-		case "/v1/monitors/preview":
-			writeJSON(w, 200, previewJSON)
-		case "/v1/monitors/assist":
-			writeJSON(w, 200, `{"reply":"Watching the Pro price.","turns_remaining":19,
-				"state":{"parts":[{"key":"pro_price","label":"Pro price","selector":"[data-plan=pro] .price"}],"rule":null,"when":"number_down","ignored":[]},
-				"now":[{"label":"Pro price","value":"$49"}],"example_alert":{"subject":"Pro price dropped","summary":"$49 to $39","lines":["Pro price: $49 to $39"]}}`)
+		case "/v1/monitors":
+			writeJSON(w, 200, `{"dry_run":true,"dry_run_id":"dr1","url":"https://gainflow.ai/pricing","final_url":"https://gainflow.ai/pricing",
+				"status_code":200,"country":"US","title":"Pricing","page_kind":"pricing","source_type":"page","fetch_mode":"http",
+				"proposed_monitor":{"url":"https://gainflow.ai/pricing","name":"Pricing","source_type":"page","diff_mode":"json","render_js":false,"proxy":"auto","interval_sec":3600,"when":"any_change"},
+				"observed":{"strategy":"parts","observed_at":"2026-12-21T00:00:00Z","values":[{"key":"pro_price","label":"Pro price","value":"$49","value_kind":"price","numeric_value":49,"currency":"$"}],"total_detected":1},
+				"targets":[],"text_preview":"Pricing","warnings":[],"example_alert":{"subject":"Pro price changed","summary":"$49 to $39","lines":["Pro price: $49 to $39"]},
+				"estimated_credits_per_check":1,"estimated_credits_per_month":720,"cached":false,"credits":1}`)
 		case "/v1/monitor-recipes":
 			writeJSON(w, 200, `{"recipes":[{"id":"pricing-page","title":"Pricing page watch","blurb":"Track plan prices","category":"pricing","input_kind":"site","default_interval_sec":86400,"order":1}]}`)
+		case "/v1/monitors/events":
+			writeJSON(w, 200, `{"data":[{"id":"e1","monitor_id":"m1","slot_at":"2026-12-21T00:00:00Z","change_type":"changed","content_hash":"h1","diff_summary":{},"created_at":"2026-12-21T00:00:01Z"}]}`)
 		default:
 			writeJSON(w, 200, `{"recipe_id":"github-releases","urls":["https://github.com/gainflow-ai/gainflow-go/releases"],"source_type":"github_releases",
-				"preview_id":null,"preview":null,"parts":[],"rule":null,"interval_sec":3600,
+				"interval_sec":3600,
 				"now":[{"id":"v0.1.1","label":"v0.1.1","value":"KYB domain registration","url":"https://github.com/gainflow-ai/gainflow-go/releases/tag/v0.1.1","date":null}],
 				"estimated_credits_per_month":0}`)
 		}
 	})
 	ctx := context.Background()
 
-	preview, err := c.Monitors.Preview(ctx, &MonitorPreviewRequest{URL: "https://gainflow.ai/pricing", Country: "US", RecipeID: "pricing-page"})
+	dryRun, err := c.Monitors.DryRun(ctx, &CreateMonitorRequest{URL: "https://gainflow.ai/pricing", Prompt: "Alert when Pro price drops below $40", Country: "US"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	el := preview.Elements[0]
-	if preview.Title != "" || preview.Screenshot.Width != 1280 || el.Box.Y != 20.5 || el.Key != "pro_price" || el.ParentID != "e0" || preview.Suggestions[0].ElementIDs[0] != "e1" {
-		t.Fatalf("preview %+v", preview)
+	if !dryRun.DryRun || dryRun.DryRunID != "dr1" || len(dryRun.Observed.Values) != 1 || dryRun.Observed.Values[0].ValueKind != ValueKindPrice || *dryRun.Observed.Values[0].NumericValue != 49 {
+		t.Fatalf("dryRun %+v", dryRun)
 	}
-	if r := (*reqs)[0]; r.method != "POST" || r.path != "/v1/monitors/preview" || r.body["url"] != "https://gainflow.ai/pricing" ||
-		r.body["country"] != "US" || r.body["recipe_id"] != "pricing-page" || len(r.body) != 3 {
-		t.Fatalf("preview request %+v", r)
-	}
-
-	assist, err := c.Monitors.Assist(ctx, &MonitorAssistRequest{
-		PreviewID: preview.PreviewID,
-		Messages:  []MonitorAssistMessage{{Role: "user", Content: "Tell me when the Pro plan gets cheaper"}},
-		State:     &MonitorAssistState{When: WhenAnyChange},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if assist.TurnsRemaining != 19 || assist.State.When != WhenNumberDown || assist.State.Rule != "" || assist.Now[0].Value != "$49" || len(assist.ExampleAlert.Lines) != 1 {
-		t.Fatalf("assist %+v", assist)
-	}
-	r := (*reqs)[1]
-	state, _ := r.body["state"].(map[string]any)
-	if r.method != "POST" || r.path != "/v1/monitors/assist" || r.body["preview_id"] != "p1" || len(r.body["messages"].([]any)) != 1 ||
-		state["when"] != "any_change" || len(state) != 1 {
-		t.Fatalf("assist request %+v", r)
+	if r := (*reqs)[0]; r.method != "POST" || r.path != "/v1/monitors" || r.body["dry_run"] != true || r.body["url"] != "https://gainflow.ai/pricing" {
+		t.Fatalf("dryRun request %+v", r)
 	}
 
 	recipes, err := c.Monitors.Recipes(ctx)
 	if err != nil || len(recipes.Recipes) != 1 || recipes.Recipes[0].DefaultIntervalSec != 86400 {
 		t.Fatalf("recipes %+v %v", recipes, err)
 	}
-	if r := (*reqs)[2]; r.method != "GET" || r.path != "/v1/monitor-recipes" {
+	if r := (*reqs)[1]; r.method != "GET" || r.path != "/v1/monitor-recipes" {
 		t.Fatalf("recipes request %+v", r)
 	}
 
@@ -324,11 +302,19 @@ func TestMonitorSetupRoutes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.SourceType != "github_releases" || res.Preview != nil || res.PreviewID != "" || res.IntervalSec != 3600 || res.Now[0].ID != "v0.1.1" || res.Now[0].Date != "" {
+	if res.SourceType != "github_releases" || res.IntervalSec != 3600 || res.Now[0].ID != "v0.1.1" || res.Now[0].Date != "" {
 		t.Fatalf("resolve %+v", res)
 	}
-	if r := (*reqs)[3]; r.method != "POST" || r.path != "/v1/monitor-recipes/github%20releases/resolve" || r.body["input"] != "gainflow-ai/gainflow-go" || len(r.body) != 1 {
+	if r := (*reqs)[2]; r.method != "POST" || r.path != "/v1/monitor-recipes/github%20releases/resolve" || r.body["input"] != "gainflow-ai/gainflow-go" || len(r.body) != 1 {
 		t.Fatalf("resolve request %+v", r)
+	}
+
+	batchEv, err := c.Monitors.EventsBatch(ctx, &BatchMonitorEventsParams{MonitorIDs: []string{"m1"}, LimitPerMonitor: 5})
+	if err != nil || len(batchEv.Data) != 1 || batchEv.Data[0].MonitorID != "m1" {
+		t.Fatalf("eventsBatch %+v %v", batchEv, err)
+	}
+	if r := (*reqs)[3]; r.method != "GET" || r.path != "/v1/monitors/events" {
+		t.Fatalf("eventsBatch request %+v", r)
 	}
 }
 
@@ -348,8 +334,7 @@ func TestParityRequiredFields(t *testing.T) {
 	_, checks["resend id"] = c.Destinations.ResendConfirmation(ctx, "")
 	_, checks["telegram code"] = c.TelegramLinks.Get(ctx, "")
 	_, checks["alerts nil"] = c.Account.UpdateAlerts(ctx, nil)
-	_, checks["preview url"] = c.Monitors.Preview(ctx, &MonitorPreviewRequest{})
-	_, checks["assist preview"] = c.Monitors.Assist(ctx, nil)
+	_, checks["dry run url"] = c.Monitors.DryRun(ctx, &CreateMonitorRequest{})
 	_, checks["recipe id"] = c.Monitors.ResolveRecipe(ctx, "", &MonitorRecipeResolveRequest{Input: "gainflow.ai"})
 	_, checks["recipe input"] = c.Monitors.ResolveRecipe(ctx, "pricing-page", nil)
 	for name, err := range checks {

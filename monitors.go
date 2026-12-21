@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"net/url"
+	"strconv"
 	"time"
 )
 
@@ -39,7 +41,8 @@ type MonitorPart struct {
 	Selector   string `json:"selector"`
 	AnchorText string `json:"anchor_text,omitempty"`
 	// Alert defaults to true; Ptr(false) records the part without alerting.
-	Alert *bool `json:"alert,omitempty"`
+	Alert *bool       `json:"alert,omitempty"`
+	Box   *MonitorBox `json:"box,omitempty"`
 }
 
 // MonitorAlertMessage shapes the alert text.
@@ -58,16 +61,18 @@ type CreateMonitorRequest struct {
 	// IntervalSec is 300 to 604,800 seconds (default 3,600).
 	IntervalSec int `json:"interval_sec,omitempty"`
 	// DiffMode is "text" (default), "json" or "semantic".
-	DiffMode     string               `json:"diff_mode,omitempty"`
-	RenderJS     bool                 `json:"render_js,omitempty"`
-	Prompt       string               `json:"prompt,omitempty"`
-	Parse        map[string]string    `json:"parse,omitempty"`
-	Parts        []MonitorPart        `json:"parts,omitempty"`
-	When         MonitorWhen          `json:"when,omitempty"`
-	SourceType   string               `json:"source_type,omitempty"`
-	RecipeID     string               `json:"recipe_id,omitempty"`
-	AlertMessage *MonitorAlertMessage `json:"alert_message,omitempty"`
-	Country      string               `json:"country,omitempty"`
+	DiffMode      string                 `json:"diff_mode,omitempty"`
+	RenderJS      bool                   `json:"render_js,omitempty"`
+	Prompt        string                 `json:"prompt,omitempty"`
+	Parse         map[string]string      `json:"parse,omitempty"`
+	Parts         []MonitorPart          `json:"parts,omitempty"`
+	ExtractSchema map[string]any         `json:"extract_schema,omitempty"`
+	When          MonitorWhen            `json:"when,omitempty"`
+	Threshold     *MonitorThresholdInput `json:"threshold,omitempty"`
+	SourceType    string                 `json:"source_type,omitempty"`
+	RecipeID      string                 `json:"recipe_id,omitempty"`
+	AlertMessage  *MonitorAlertMessage   `json:"alert_message,omitempty"`
+	Country       string                 `json:"country,omitempty"`
 	// WebhookID receives monitor.changed events.
 	WebhookID string `json:"webhook_id,omitempty"`
 	// DestinationIDs are e-mail, Slack, Telegram or webhook destinations.
@@ -76,20 +81,27 @@ type CreateMonitorRequest struct {
 	// browser only when a page needs it, ProxyBasic never does, ProxyStealth
 	// uses it from the start.
 	Proxy ProxyMode `json:"proxy,omitempty"`
+	// AutoConfigure defaults to true when Prompt is provided without Parts.
+	AutoConfigure *bool `json:"auto_configure,omitempty"`
+	// DryRun inspects the live page without saving; use [MonitorsService.DryRun]
+	// to decode the preview response.
+	DryRun bool `json:"dry_run,omitempty"`
 }
 
 // UpdateMonitorRequest changes a monitor. Fields left at their zero value are
 // not changed; the Clear fields send null to remove a value.
 type UpdateMonitorRequest struct {
-	Name         *string              `json:"name,omitempty"`
-	Status       MonitorStatus        `json:"status,omitempty"`
-	IntervalSec  int                  `json:"interval_sec,omitempty"`
-	RenderJS     *bool                `json:"render_js,omitempty"`
-	Prompt       *string              `json:"prompt,omitempty"`
-	Parts        []MonitorPart        `json:"parts,omitempty"`
-	When         MonitorWhen          `json:"when,omitempty"`
-	AlertMessage *MonitorAlertMessage `json:"alert_message,omitempty"`
-	WebhookID    *string              `json:"webhook_id,omitempty"`
+	Name          *string                `json:"name,omitempty"`
+	Status        MonitorStatus          `json:"status,omitempty"`
+	IntervalSec   int                    `json:"interval_sec,omitempty"`
+	RenderJS      *bool                  `json:"render_js,omitempty"`
+	Prompt        *string                `json:"prompt,omitempty"`
+	Parts         []MonitorPart          `json:"parts,omitempty"`
+	ExtractSchema map[string]any         `json:"extract_schema,omitempty"`
+	When          MonitorWhen            `json:"when,omitempty"`
+	Threshold     *MonitorThresholdInput `json:"threshold,omitempty"`
+	AlertMessage  *MonitorAlertMessage   `json:"alert_message,omitempty"`
+	WebhookID     *string                `json:"webhook_id,omitempty"`
 	// DestinationIDs replaces the destinations when not nil; an empty,
 	// non-nil slice detaches them all.
 	DestinationIDs []string `json:"destination_ids"`
@@ -98,12 +110,14 @@ type UpdateMonitorRequest struct {
 	// RecipeID names the recipe the monitor came from; ClearRecipe removes it.
 	RecipeID string `json:"recipe_id,omitempty"`
 
-	ClearName         bool `json:"-"`
-	ClearPrompt       bool `json:"-"`
-	ClearParts        bool `json:"-"` // watch the whole page again
-	ClearAlertMessage bool `json:"-"`
-	ClearWebhook      bool `json:"-"`
-	ClearRecipe       bool `json:"-"`
+	ClearName          bool `json:"-"`
+	ClearPrompt        bool `json:"-"`
+	ClearParts         bool `json:"-"` // watch the whole page again
+	ClearExtractSchema bool `json:"-"`
+	ClearThreshold     bool `json:"-"`
+	ClearAlertMessage  bool `json:"-"`
+	ClearWebhook       bool `json:"-"`
+	ClearRecipe        bool `json:"-"`
 	// Proxy picks how pages are fetched: ProxyAuto (default) moves to a full
 	// browser only when a page needs it, ProxyBasic never does, ProxyStealth
 	// uses it from the start.
@@ -127,6 +141,7 @@ func (r UpdateMonitorRequest) MarshalJSON() ([]byte, error) {
 	null := json.RawMessage("null")
 	for key, clear := range map[string]bool{
 		"name": r.ClearName, "prompt": r.ClearPrompt, "parts": r.ClearParts,
+		"extract_schema": r.ClearExtractSchema, "threshold": r.ClearThreshold,
 		"alert_message": r.ClearAlertMessage, "webhook_id": r.ClearWebhook, "recipe_id": r.ClearRecipe,
 	} {
 		if clear {
@@ -139,23 +154,33 @@ func (r UpdateMonitorRequest) MarshalJSON() ([]byte, error) {
 // Monitor is a watched page. Text fields the API leaves null decode to an
 // empty string.
 type Monitor struct {
-	ID                       string               `json:"id"`
-	Name                     string               `json:"name"`
-	URL                      string               `json:"url"`
-	IntervalSec              int                  `json:"interval_sec"`
-	DiffMode                 string               `json:"diff_mode"`
-	RenderJS                 bool                 `json:"render_js"`
-	Prompt                   string               `json:"prompt"`
-	Parts                    []MonitorPart        `json:"parts,omitempty"`
-	When                     MonitorWhen          `json:"when,omitempty"`
-	SourceType               string               `json:"source_type,omitempty"`
-	RecipeID                 string               `json:"recipe_id,omitempty"`
-	AlertMessage             *MonitorAlertMessage `json:"alert_message,omitempty"`
-	EstimatedCreditsPerMonth int                  `json:"estimated_credits_per_month,omitempty"`
-	Country                  string               `json:"country"`
-	WebhookID                string               `json:"webhook_id"`
-	DestinationIDs           []string             `json:"destination_ids,omitempty"`
-	Status                   MonitorStatus        `json:"status"`
+	ID                        string                 `json:"id"`
+	Name                      string                 `json:"name"`
+	URL                       string                 `json:"url"`
+	IntervalSec               int                    `json:"interval_sec"`
+	DiffMode                  string                 `json:"diff_mode"`
+	RenderJS                  bool                   `json:"render_js"`
+	Prompt                    string                 `json:"prompt"`
+	Parts                     []MonitorPart          `json:"parts,omitempty"`
+	ExtractSchema             map[string]any         `json:"extract_schema,omitempty"`
+	When                      MonitorWhen            `json:"when,omitempty"`
+	CompiledRule              *CompiledMonitorRule   `json:"compiled_rule,omitempty"`
+	RuleEvaluation            *MonitorRuleEvaluation `json:"rule_evaluation,omitempty"`
+	Observed                  *MonitorObserved       `json:"observed,omitempty"`
+	SourceType                string                 `json:"source_type,omitempty"`
+	RecipeID                  string                 `json:"recipe_id,omitempty"`
+	AlertMessage              *MonitorAlertMessage   `json:"alert_message,omitempty"`
+	EstimatedCreditsPerMonth  int                    `json:"estimated_credits_per_month,omitempty"`
+	Country                   string                 `json:"country"`
+	WebhookID                 string                 `json:"webhook_id"`
+	DestinationIDs            []string               `json:"destination_ids,omitempty"`
+	Status                    MonitorStatus          `json:"status"`
+	HealthStatus              string                 `json:"health_status,omitempty"`
+	PauseReason               string                 `json:"pause_reason,omitempty"`
+	ConsecutiveFailures       int                    `json:"consecutive_failures,omitempty"`
+	ConsecutiveCreditFailures int                    `json:"consecutive_credit_failures,omitempty"`
+	DegradedSince             *time.Time             `json:"degraded_since,omitempty"`
+	ConfigVersion             int                    `json:"config_version,omitempty"`
 	// BaselineStatus is "pending", "ready" or "failed".
 	BaselineStatus string     `json:"baseline_status"`
 	LastCheckedAt  *time.Time `json:"last_checked_at"`
@@ -301,6 +326,18 @@ func (s *MonitorsService) TestAlert(ctx context.Context, id, destinationID strin
 	return &out, nil
 }
 
+// BatchMonitorEventsParams filters [MonitorsService.EventsBatch].
+type BatchMonitorEventsParams struct {
+	MonitorIDs      []string
+	LimitPerMonitor int
+	Cursor          string
+}
+
+// MonitorBatchEvents is the response from [MonitorsService.EventsBatch].
+type MonitorBatchEvents struct {
+	Data []MonitorEvent `json:"data"`
+}
+
 // Events lists a monitor's checks, newest first.
 func (s *MonitorsService) Events(ctx context.Context, id string, params *ListParams, opts ...RequestOption) (*Page[MonitorEvent], error) {
 	if err := requireID("monitor", id); err != nil {
@@ -309,6 +346,27 @@ func (s *MonitorsService) Events(ctx context.Context, id string, params *ListPar
 	var out Page[MonitorEvent]
 	path := withQuery("/v1/monitors/"+pathEscape(id)+"/events", listQuery(params))
 	if err := s.c.Do(ctx, http.MethodGet, path, nil, &out, opts...); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// EventsBatch lists recent events across monitors for the authenticated account.
+func (s *MonitorsService) EventsBatch(ctx context.Context, params *BatchMonitorEventsParams, opts ...RequestOption) (*MonitorBatchEvents, error) {
+	q := url.Values{}
+	if params != nil {
+		for _, id := range params.MonitorIDs {
+			q.Add("monitor_ids", id)
+		}
+		if params.LimitPerMonitor > 0 {
+			q.Set("limit_per_monitor", strconv.Itoa(params.LimitPerMonitor))
+		}
+		if params.Cursor != "" {
+			q.Set("cursor", params.Cursor)
+		}
+	}
+	var out MonitorBatchEvents
+	if err := s.c.Do(ctx, http.MethodGet, withQuery("/v1/monitors/events", q), nil, &out, opts...); err != nil {
 		return nil, err
 	}
 	return &out, nil

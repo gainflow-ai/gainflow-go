@@ -13,7 +13,6 @@ func TestProxyField(t *testing.T) {
 		ScrapeRequest{URL: "https://gainflow.ai/pricing", Proxy: ProxyStealth},
 		CreateMonitorRequest{URL: "https://gainflow.ai/pricing", Proxy: ProxyStealth},
 		UpdateMonitorRequest{Proxy: ProxyStealth},
-		MonitorPreviewRequest{URL: "https://gainflow.ai/pricing", Proxy: ProxyStealth},
 		MonitorRecipeResolveRequest{Input: "gainflow.ai", Proxy: ProxyStealth},
 		CreateBatchRequest{URLs: []string{"https://gainflow.ai"}, Proxy: ProxyStealth},
 		CreateCrawlRequest{URL: "https://gainflow.ai", Proxy: ProxyStealth},

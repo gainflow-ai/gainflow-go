@@ -4,6 +4,22 @@ All notable changes to this module are listed here. The module follows
 [Semantic Versioning](https://semver.org); until 1.0 a minor version may change
 the API.
 
+## v0.6.0 - 2026-12-21
+
+- Monitor rule engine: `Threshold` (`MonitorThresholdInput`) and `ExtractSchema`
+  on `CreateMonitorRequest` and `UpdateMonitorRequest` (with `ClearThreshold`
+  and `ClearExtractSchema`), plus `CompiledRule`, `RuleEvaluation`, `Observed`
+  (typed `ValueKind`, `NumericValue`, `Currency`), `HealthStatus`, `PauseReason`
+  and `ConfigVersion` on `Monitor`.
+- Monitor setup v3: `Monitors.DryRun` (`POST /v1/monitors` with `dry_run: true`)
+  and `Monitors.EventsBatch` (`GET /v1/monitors/events`) replace the removed
+  `Preview` and `Assist` endpoints; `MonitorRecipeResolution` exposes
+  `Targets`, `RecommendedTarget`, `MonitorConfig`, `Observed` and `ExampleAlert`.
+- Full OpenAPI parity: `MapRequest` path/sitemap/cache options, `CallMeta.Cached`,
+  `ScrapeMeta.Warnings`, `LinkItem.Title`, inline `JobWebhook` and `WebhookSecret`
+  on crawls and batches, `CreateCrawlRequest.ZDR`, `CreateBatchRequest.CustomIDs`
+  and `IgnoreInvalidURLs`, and logo CDN quota fields on `BillingPlan`.
+
 ## v0.5.0 - 2026-12-17
 
 - Slack workspaces: `Destinations.StartSlackOAuth`, `SlackChannels` and
