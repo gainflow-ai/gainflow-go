@@ -54,7 +54,7 @@ type MonitorValueKind string
 const (
 	ValueKindPrice   MonitorValueKind = "price"
 	ValueKindNumber  MonitorValueKind = "number"
-	ValueKindPercent MonitorValueKind = "percent"
+	ValueKindPercent MonitorValueKind = "percentage"
 	ValueKindStatus  MonitorValueKind = "status"
 	ValueKindText    MonitorValueKind = "text"
 )

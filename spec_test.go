@@ -245,6 +245,7 @@ type schemaNode struct {
 	Ref        string                     `json:"$ref"`
 	Type       json.RawMessage            `json:"type"`
 	Format     string                     `json:"format"`
+	Enum       []any                      `json:"enum"`
 	Properties map[string]json.RawMessage `json:"properties"`
 	Items      json.RawMessage            `json:"items"`
 	AllOf      []json.RawMessage          `json:"allOf"`
@@ -393,6 +394,15 @@ func (doc *openAPI) checkType(t *testing.T, typ reflect.Type, path string) {
 
 func TestTypesMatchOpenAPI(t *testing.T) {
 	doc := loadSpec(t)
+	t.Run("value kinds", func(t *testing.T) {
+		got := []any{
+			string(ValueKindPrice), string(ValueKindNumber), string(ValueKindPercent),
+			string(ValueKindStatus), string(ValueKindText),
+		}
+		if want := doc.lookup(t, "MonitorValueKind").Enum; !reflect.DeepEqual(got, want) {
+			t.Errorf("MonitorValueKind constants are %v, the spec has %v", got, want)
+		}
+	})
 	for _, st := range specTypes {
 		typ := reflect.TypeOf(st.value)
 		t.Run(st.schema, func(t *testing.T) {

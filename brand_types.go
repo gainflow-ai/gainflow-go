@@ -247,7 +247,7 @@ type KYBEntity struct {
 // KYBRegistrationNumber is a company or tax number found on the site.
 type KYBRegistrationNumber struct {
 	// Type is "NIP", "KRS", "REGON", "EU_VAT", "DE_HRB", "UK_COMPANY_NO",
-	// "US_NMLS" or "UK_FCA".
+	// "US_NMLS", "UK_FCA" or "LEI".
 	Type      string `json:"type"`
 	Value     string `json:"value"`
 	SourceURL string `json:"source_url"`
