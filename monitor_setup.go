@@ -40,6 +40,8 @@ type MonitorDraftConfig struct {
 	ExtractSchema map[string]any `json:"extract_schema,omitempty"`
 	Prompt        string         `json:"prompt,omitempty"`
 	RecipeID      string         `json:"recipe_id,omitempty"`
+	// Threshold is the numeric rule of this setup, nil when it has none.
+	Threshold *MonitorThresholdInput `json:"threshold,omitempty"`
 }
 
 // MonitorTarget is one ranked watch target detected on a page during dry-run or
@@ -84,6 +86,11 @@ type MonitorDryRun struct {
 	EstimatedCreditsPerMonth int                 `json:"estimated_credits_per_month"`
 	Cached                   bool                `json:"cached"`
 	Credits                  int                 `json:"credits"`
+	// CompiledRule is the alert rule ProposedMonitor would run.
+	CompiledRule *CompiledMonitorRule `json:"compiled_rule,omitempty"`
+	// RuleEvaluation says whether that rule runs with or without AI and whether
+	// it matches the values on the page now.
+	RuleEvaluation *MonitorRuleEvaluation `json:"rule_evaluation,omitempty"`
 }
 
 // MonitorRecipes lists the built-in monitor setups.

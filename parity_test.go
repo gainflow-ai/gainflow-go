@@ -262,7 +262,9 @@ func TestMonitorSetupRoutes(t *testing.T) {
 		case "/v1/monitors":
 			writeJSON(w, 200, `{"dry_run":true,"dry_run_id":"dr1","url":"https://gainflow.ai/pricing","final_url":"https://gainflow.ai/pricing",
 				"status_code":200,"country":"US","title":"Pricing","page_kind":"pricing","source_type":"page","fetch_mode":"http",
-				"proposed_monitor":{"url":"https://gainflow.ai/pricing","name":"Pricing","source_type":"page","diff_mode":"json","render_js":false,"proxy":"auto","interval_sec":3600,"when":"any_change"},
+				"proposed_monitor":{"url":"https://gainflow.ai/pricing","name":"Pricing","source_type":"page","diff_mode":"json","render_js":false,"proxy":"auto","interval_sec":3600,"when":"any_change","threshold":{"op":"lt","value":40,"currency":"USD"}},
+				"compiled_rule":{"v":1,"kind":"numeric_threshold","part_key":"pro_price","op":"lt","op_label":"<","value":40,"currency":"$","fingerprint":"abc123"},
+				"rule_evaluation":{"mode":"deterministic","kind":"numeric_threshold","matches_current_value":false},
 				"observed":{"strategy":"parts","observed_at":"2026-12-21T00:00:00Z","values":[{"key":"pro_price","label":"Pro price","value":"$49","value_kind":"price","numeric_value":49,"currency":"$"}],"total_detected":1},
 				"targets":[],"text_preview":"Pricing","warnings":[],"example_alert":{"subject":"Pro price changed","summary":"$49 to $39","lines":["Pro price: $49 to $39"]},
 				"estimated_credits_per_check":1,"estimated_credits_per_month":720,"cached":false,"credits":1}`)
@@ -285,6 +287,15 @@ func TestMonitorSetupRoutes(t *testing.T) {
 	}
 	if !dryRun.DryRun || dryRun.DryRunID != "dr1" || len(dryRun.Observed.Values) != 1 || dryRun.Observed.Values[0].ValueKind != ValueKindPrice || *dryRun.Observed.Values[0].NumericValue != 49 {
 		t.Fatalf("dryRun %+v", dryRun)
+	}
+	if th := dryRun.ProposedMonitor.Threshold; th == nil || th.Op != ThresholdLT || th.Value != 40 || th.Currency == nil || *th.Currency != "USD" {
+		t.Fatalf("dryRun threshold %+v", th)
+	}
+	if rule := dryRun.CompiledRule; rule == nil || rule.Kind != RuleNumericThreshold || rule.Value == nil || *rule.Value != 40 {
+		t.Fatalf("dryRun compiled rule %+v", rule)
+	}
+	if ev := dryRun.RuleEvaluation; ev == nil || ev.Mode != RuleModeDeterministic || ev.MatchesCurrentValue == nil || *ev.MatchesCurrentValue {
+		t.Fatalf("dryRun rule evaluation %+v", ev)
 	}
 	if r := (*reqs)[0]; r.method != "POST" || r.path != "/v1/monitors" || r.body["dry_run"] != true || r.body["url"] != "https://gainflow.ai/pricing" {
 		t.Fatalf("dryRun request %+v", r)

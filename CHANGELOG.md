@@ -4,6 +4,16 @@ All notable changes to this module are listed here. The module follows
 [Semantic Versioning](https://semver.org); until 1.0 a minor version may change
 the API.
 
+## v0.6.2 - 2026-12-24
+
+- `Monitors.DryRun` returns the rule a monitor would run before you save it:
+  `CompiledRule` and `RuleEvaluation` on `MonitorDryRun`, and `Threshold` on
+  `MonitorDraftConfig` (also in `Monitors.ResolveRecipe`).
+- Fixed: `ValueKindPercent` is now `"percentage"`, the value the API sends. It
+  was `"percent"` and never matched.
+- Fixed: the `User-Agent` header names the released version again.
+- `KYBRegistrationNumber.Type` can be `"LEI"` (Legal Entity Identifier).
+
 ## v0.6.1 - 2026-12-21
 
 - `Webhooks.AllDeliveries` (`GET /v1/webhooks/deliveries`) with
