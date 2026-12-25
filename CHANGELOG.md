@@ -4,6 +4,18 @@ All notable changes to this module are listed here. The module follows
 [Semantic Versioning](https://semver.org); until 1.0 a minor version may change
 the API.
 
+## v0.7.1 - 2026-12-25
+
+- Async GCS batch exports: added `Batches.Export` (`GET /v1/batches/{batch_id}/export`
+  with automatic `400 -> mode=async` fallback for >100-item batches, polling,
+  host/status_url validation, no-redirect download without forwarding
+  `Authorization`, SHA-256 verification and gzip decompression),
+  `Batches.CreateExport` (`POST /v1/batches/{batch_id}/exports`),
+  `Batches.GetExport` (`GET /v1/batches/{batch_id}/exports/{export_id}`), and
+  `BatchDetail.Export` (`BatchExportMetadata`).
+- Updated batch documentation for up to 10,000 URLs (1,000 on Free) and
+  refreshed vendored OpenAPI spec (`testdata/openapi.json`).
+
 ## v0.7.0 - 2026-12-25
 
 - Keyless trial option: `WithKeyless()` lets callers omit `GAINFLOW_API_KEY`

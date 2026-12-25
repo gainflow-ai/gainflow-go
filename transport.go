@@ -52,6 +52,11 @@ func (c *Client) doText(ctx context.Context, method, path string, opts []Request
 }
 
 func (c *Client) send(ctx context.Context, method, path, accept string, body any, opts []RequestOption) ([]byte, error) {
+	data, _, err := c.sendWithContentType(ctx, method, path, accept, body, opts)
+	return data, err
+}
+
+func (c *Client) sendWithContentType(ctx context.Context, method, path, accept string, body any, opts []RequestOption) ([]byte, string, error) {
 	var rc requestConfig
 	for _, opt := range opts {
 		opt(&rc)
@@ -60,7 +65,7 @@ func (c *Client) send(ctx context.Context, method, path, accept string, body any
 	if body != nil {
 		var err error
 		if payload, err = json.Marshal(body); err != nil {
-			return nil, fmt.Errorf("gainflow: encode request body: %w", err)
+			return nil, "", fmt.Errorf("gainflow: encode request body: %w", err)
 		}
 	}
 	if !strings.HasPrefix(path, "/") {
@@ -73,20 +78,20 @@ func (c *Client) send(ctx context.Context, method, path, accept string, body any
 	for attempt := 0; ; attempt++ {
 		req, err := c.newRequest(ctx, method, target, accept, payload, &rc)
 		if err != nil {
-			return nil, err
+			return nil, "", err
 		}
 		resp, err := c.httpClient.Do(req)
 		if err != nil {
 			if ctx.Err() != nil {
-				return nil, ctx.Err()
+				return nil, "", ctx.Err()
 			}
 			if attempt < c.maxRetries {
 				if serr := c.sleep(ctx, backoff(250*time.Millisecond, attempt)); serr != nil {
-					return nil, serr
+					return nil, "", serr
 				}
 				continue
 			}
-			return nil, fmt.Errorf("gainflow: %s %s: %w", method, path, err)
+			return nil, "", fmt.Errorf("gainflow: %s %s: %w", method, path, err)
 		}
 
 		retryAfter, hasRetryAfter := parseRetryAfter(resp.Header.Get("Retry-After"))
@@ -97,7 +102,7 @@ func (c *Client) send(ctx context.Context, method, path, accept string, body any
 			polls++
 			attempt--
 			if serr := c.sleep(ctx, retryAfter); serr != nil {
-				return nil, serr
+				return nil, "", serr
 			}
 			continue
 		}
@@ -108,22 +113,23 @@ func (c *Client) send(ctx context.Context, method, path, accept string, body any
 				wait = retryAfter
 			}
 			if serr := c.sleep(ctx, wait); serr != nil {
-				return nil, serr
+				return nil, "", serr
 			}
 			continue
 		}
 
 		if resp.StatusCode >= 200 && resp.StatusCode < 300 {
+			contentType := resp.Header.Get("Content-Type")
 			data, err := io.ReadAll(resp.Body)
 			_ = resp.Body.Close()
 			if err != nil {
-				return nil, fmt.Errorf("gainflow: read %s %s: %w", method, path, err)
+				return nil, "", fmt.Errorf("gainflow: read %s %s: %w", method, path, err)
 			}
-			return data, nil
+			return data, contentType, nil
 		}
 		data, _ := io.ReadAll(io.LimitReader(resp.Body, maxErrorBody))
 		_ = resp.Body.Close()
-		return nil, newError(resp, data, retryAfter, hasRetryAfter)
+		return nil, "", newError(resp, data, retryAfter, hasRetryAfter)
 	}
 }
 

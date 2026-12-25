@@ -29,7 +29,7 @@ import (
 )
 
 // Version is the version of this SDK, sent in the User-Agent header.
-const Version = "0.7.0"
+const Version = "0.7.1"
 
 const (
 	// DefaultBaseURL is the Gainflow REST API.
@@ -52,7 +52,7 @@ type Client struct {
 	Brands *BrandsService
 	// Crawls follows links from a start URL and reads every page it finds.
 	Crawls *CrawlsService
-	// Batches reads up to 1,000 known URLs in the background.
+	// Batches reads up to 10,000 known URLs (1,000 on Free) in the background.
 	Batches *BatchesService
 	// Monitors watches pages and reports what changed.
 	Monitors *MonitorsService

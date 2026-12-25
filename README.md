@@ -110,6 +110,9 @@ gf.Crawls.List(ctx, nil)
 gf.Crawls.Cancel(ctx, id)
 gf.Batches.Create(ctx, &gainflow.CreateBatchRequest{URLs: urls})
 gf.Batches.Get(ctx, id, nil)
+gf.Batches.Export(ctx, id, &gainflow.BatchExportParams{Status: "completed"})
+gf.Batches.CreateExport(ctx, id, &gainflow.CreateBatchExportRequest{Status: "completed"})
+gf.Batches.GetExport(ctx, id, exportID)
 
 // Monitors
 gf.Monitors.Recipes(ctx)
