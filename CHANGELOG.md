@@ -4,6 +4,19 @@ All notable changes to this module are listed here. The module follows
 [Semantic Versioning](https://semver.org); until 1.0 a minor version may change
 the API.
 
+## v0.7.0 - 2026-12-25
+
+- Keyless trial option: `WithKeyless()` lets callers omit `GAINFLOW_API_KEY`
+  for unauthenticated `Scrape` and `Search` trials (strict rate/feature limits;
+  for higher limits create a free API key).
+- Scrape parity: `ScrapeRequest.ReturnPartial` (`return_partial`),
+  `ScrapeMeta.Partial` (`partial`), and sync `TimeoutMS` up to `120000` ms.
+- Search parity: `SearchRequest.From` / `SearchRequest.To` (`YYYY-MM-DD` date
+  window) and `SearchRequest.Limit` up to `100`.
+- Async job parity: `CreateCrawlRequest.Parse` and
+  `CreateBatchRequest.RenderJS` / `CreateBatchRequest.Actions`.
+- Refreshed vendored OpenAPI spec (`testdata/openapi.json`).
+
 ## v0.6.2 - 2026-12-24
 
 - `Monitors.DryRun` returns the rule a monitor would run before you save it:
