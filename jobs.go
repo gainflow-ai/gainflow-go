@@ -131,7 +131,7 @@ func (s *CrawlsService) Cancel(ctx context.Context, id string, opts ...RequestOp
 	return &out, nil
 }
 
-// BatchesService reads up to 1,000 known URLs in the background.
+// BatchesService reads up to 10,000 known URLs (1,000 on Free) in the background.
 type BatchesService struct{ c *Client }
 
 // CreateBatchRequest starts a batch. Only URLs is required.
@@ -181,9 +181,10 @@ type BatchSummary struct {
 // BatchDetail is the state of a batch and one page of its items.
 type BatchDetail struct {
 	BatchSummary
-	Items      []BatchItem `json:"items"`
-	HasMore    bool        `json:"has_more"`
-	NextCursor string      `json:"next_cursor"`
+	Items      []BatchItem          `json:"items"`
+	HasMore    bool                 `json:"has_more"`
+	NextCursor string               `json:"next_cursor"`
+	Export     *BatchExportMetadata `json:"export,omitempty"`
 }
 
 // BatchItem is one URL of a batch.
