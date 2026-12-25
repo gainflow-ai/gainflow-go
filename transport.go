@@ -141,7 +141,9 @@ func (c *Client) newRequest(ctx context.Context, method, target, accept string, 
 			req.Header.Add(name, v)
 		}
 	}
-	req.Header.Set("Authorization", "Bearer "+c.apiKey)
+	if c.apiKey != "" {
+		req.Header.Set("Authorization", "Bearer "+c.apiKey)
+	}
 	req.Header.Set("Accept", accept)
 	req.Header.Set("User-Agent", c.userAgent)
 	if payload != nil {

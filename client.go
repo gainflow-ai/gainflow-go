@@ -29,7 +29,7 @@ import (
 )
 
 // Version is the version of this SDK, sent in the User-Agent header.
-const Version = "0.6.2"
+const Version = "0.7.0"
 
 const (
 	// DefaultBaseURL is the Gainflow REST API.
@@ -71,6 +71,7 @@ type Client struct {
 	Billing *BillingService
 
 	apiKey     string
+	keyless    bool
 	baseURL    string
 	logoCDNURL string
 	userAgent  string
@@ -86,6 +87,12 @@ type Option func(*Client)
 // GAINFLOW_API_KEY.
 func WithAPIKey(key string) Option {
 	return func(c *Client) { c.apiKey = strings.TrimSpace(key) }
+}
+
+// WithKeyless enables keyless trial mode for basic Scrape and Search calls
+// without sending an Authorization header (subject to a small daily per-IP cap).
+func WithKeyless() Option {
+	return func(c *Client) { c.keyless = true }
 }
 
 // WithBaseURL overrides the API address. Without it the client reads
@@ -143,10 +150,10 @@ func NewClient(opts ...Option) (*Client, error) {
 	for _, opt := range opts {
 		opt(c)
 	}
-	if c.apiKey == "" {
+	if c.apiKey == "" && !c.keyless {
 		c.apiKey = strings.TrimSpace(os.Getenv("GAINFLOW_API_KEY"))
 	}
-	if c.apiKey == "" {
+	if c.apiKey == "" && !c.keyless {
 		return nil, ErrMissingAPIKey
 	}
 	if c.baseURL == "" {

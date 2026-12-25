@@ -34,8 +34,11 @@ type ScrapeRequest struct {
 	MaxAgeSec *int `json:"max_age_sec,omitempty"`
 	// ZDR skips caching and result retention (Scale and Enterprise plans).
 	ZDR bool `json:"zdr,omitempty"`
-	// TimeoutMS is the page load budget (1,000 to 60,000, default 15,000).
+	// TimeoutMS is the page load budget (1,000 to 120,000, default 15,000).
 	TimeoutMS int `json:"timeout_ms,omitempty"`
+	// ReturnPartial returns HTTP 200 with the fetched page and Meta.Partial=true
+	// at base page cost when post-fetch extract or OCR fails.
+	ReturnPartial bool `json:"return_partial,omitempty"`
 	// RenderJS renders the page in a full browser.
 	RenderJS           bool           `json:"render_js,omitempty"`
 	WaitForMS          int            `json:"wait_for_ms,omitempty"`
@@ -106,6 +109,7 @@ type ScrapeMeta struct {
 	Engine           string            `json:"engine,omitempty"`
 	TokensEstimated  int               `json:"tokens_estimated,omitempty"`
 	Truncated        bool              `json:"truncated,omitempty"`
+	Partial          bool              `json:"partial,omitempty"`
 	OCRUsed          bool              `json:"ocr_used,omitempty"`
 	AIModel          string            `json:"ai_model,omitempty"`
 	CreditsUsed      int               `json:"credits_used"`
@@ -182,7 +186,7 @@ func (c *Client) Map(ctx context.Context, req *MapRequest, opts ...RequestOption
 // SearchRequest searches the web. Only Query is required.
 type SearchRequest struct {
 	Query string `json:"query"`
-	// Limit is 1 to 20 results (default 5).
+	// Limit is 1 to 100 results (default 5).
 	Limit int `json:"limit,omitempty"`
 	// Country defaults to "US".
 	Country        string   `json:"country,omitempty"`
@@ -191,6 +195,10 @@ type SearchRequest struct {
 	ExcludeDomains []string `json:"exclude_domains,omitempty"`
 	// Freshness is "day", "week", "month" or "year".
 	Freshness string `json:"freshness,omitempty"`
+	// From is a best-effort start date (ISO YYYY-MM-DD).
+	From string `json:"from,omitempty"`
+	// To is a best-effort end date (ISO YYYY-MM-DD, inclusive).
+	To string `json:"to,omitempty"`
 	// Category is "news", "research", "developer" or "pdf".
 	Category        string `json:"category,omitempty"`
 	MaxSnippetChars int    `json:"max_snippet_chars,omitempty"`

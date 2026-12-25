@@ -23,15 +23,16 @@ type CreateCrawlRequest struct {
 	// MaxPages is 1 to 500 (default 25).
 	MaxPages int `json:"max_pages,omitempty"`
 	// MaxDepth is 0 to 5 link hops from URL (default 2).
-	MaxDepth              *int           `json:"max_depth,omitempty"`
-	IncludePaths          []string       `json:"include_paths,omitempty"`
-	ExcludePaths          []string       `json:"exclude_paths,omitempty"`
-	AllowSubdomains       bool           `json:"allow_subdomains,omitempty"`
-	IgnoreQueryParameters bool           `json:"ignore_query_parameters,omitempty"`
-	Formats               []ScrapeFormat `json:"formats,omitempty"`
-	OnlyMainContent       *bool          `json:"only_main_content,omitempty"`
-	Country               string         `json:"country,omitempty"`
-	MaxAgeSec             *int           `json:"max_age_sec,omitempty"`
+	MaxDepth              *int              `json:"max_depth,omitempty"`
+	IncludePaths          []string          `json:"include_paths,omitempty"`
+	ExcludePaths          []string          `json:"exclude_paths,omitempty"`
+	AllowSubdomains       bool              `json:"allow_subdomains,omitempty"`
+	IgnoreQueryParameters bool              `json:"ignore_query_parameters,omitempty"`
+	Formats               []ScrapeFormat    `json:"formats,omitempty"`
+	OnlyMainContent       *bool             `json:"only_main_content,omitempty"`
+	Parse                 map[string]string `json:"parse,omitempty"`
+	Country               string            `json:"country,omitempty"`
+	MaxAgeSec             *int              `json:"max_age_sec,omitempty"`
 	// ZDR skips caching and result retention (Scale and Enterprise plans).
 	ZDR bool `json:"zdr,omitempty"`
 	// WebhookID receives crawl.completed.
@@ -143,6 +144,8 @@ type CreateBatchRequest struct {
 	IncludeSelectors  []string          `json:"include_selectors,omitempty"`
 	ExcludeSelectors  []string          `json:"exclude_selectors,omitempty"`
 	Parse             map[string]string `json:"parse,omitempty"`
+	RenderJS          bool              `json:"render_js,omitempty"`
+	Actions           []ScrapeAction    `json:"actions,omitempty"`
 	Country           string            `json:"country,omitempty"`
 	MaxAgeSec         *int              `json:"max_age_sec,omitempty"`
 	ZDR               bool              `json:"zdr,omitempty"`
