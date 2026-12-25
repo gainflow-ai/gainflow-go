@@ -110,6 +110,7 @@ type ScrapeMeta struct {
 	TokensEstimated  int               `json:"tokens_estimated,omitempty"`
 	Truncated        bool              `json:"truncated,omitempty"`
 	Partial          bool              `json:"partial,omitempty"`
+	PartialReason    string            `json:"partial_reason,omitempty"`
 	OCRUsed          bool              `json:"ocr_used,omitempty"`
 	AIModel          string            `json:"ai_model,omitempty"`
 	CreditsUsed      int               `json:"credits_used"`
