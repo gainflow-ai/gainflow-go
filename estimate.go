@@ -50,6 +50,8 @@ type BulkScrapeEstimateRequest struct {
 	URLs []string `json:"urls"`
 	// Extract counts JSON extraction (+4 credits per URL) in the estimate.
 	Extract bool `json:"extract,omitempty"`
+	// IgnoreInvalidURLs skips non-public or malformed URLs instead of returning 400.
+	IgnoreInvalidURLs bool `json:"ignore_invalid_urls,omitempty"`
 }
 
 // BulkScrapeEstimate is one estimate per domain plus totals for every URL.
