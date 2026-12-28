@@ -4,6 +4,14 @@ All notable changes to this module are listed here. The module follows
 [Semantic Versioning](https://semver.org); until 1.0 a minor version may change
 the API.
 
+## v0.7.2 - 2026-12-28
+
+- Long-PDF tiered pricing parity: added `CreditsBreakdown.PDFPages` (`pdf_pages`).
+- Direct binary retrieval parity: added `FormatFile` (`"file"`), `ScrapeFile`, and `ScrapeData.File`.
+- Truncation visibility parity: added `ScrapeMeta.TokensTotalEstimated` (`tokens_total_estimated`) and `ScrapeMeta.ExtractTruncated` (`extract_truncated`).
+- Bulk estimate parity: added `BulkScrapeEstimateRequest.IgnoreInvalidURLs` (`ignore_invalid_urls`).
+- Refreshed vendored OpenAPI spec (`testdata/openapi.json`).
+
 ## v0.7.1 - 2026-12-25
 
 - Async GCS batch exports: added `Batches.Export` (`GET /v1/batches/{batch_id}/export`

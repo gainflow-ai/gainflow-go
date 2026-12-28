@@ -25,7 +25,7 @@ type ScrapeRequest struct {
 	Parse map[string]string `json:"parse,omitempty"`
 	// Extract asks an AI model for fields described by a prompt or a JSON schema.
 	Extract *ExtractOptions `json:"extract,omitempty"`
-	// OCR is "auto" (default), "force" or "off" for PDFs and images.
+	// OCR is "auto" (default), "enhanced", "force" or "off" for PDFs and images.
 	OCR string `json:"ocr,omitempty"`
 	// Country is an ISO 3166-1 alpha-2 code, such as "US" or "PL".
 	Country string `json:"country,omitempty"`
@@ -37,7 +37,7 @@ type ScrapeRequest struct {
 	// TimeoutMS is the page load budget (1,000 to 120,000, default 15,000).
 	TimeoutMS int `json:"timeout_ms,omitempty"`
 	// ReturnPartial returns HTTP 200 with the fetched page and Meta.Partial=true
-	// at base page cost when post-fetch extract or OCR fails.
+	// at base page cost (plus any long-PDF page surcharge) when post-fetch extract or OCR fails.
 	ReturnPartial bool `json:"return_partial,omitempty"`
 	// RenderJS renders the page in a full browser.
 	RenderJS           bool           `json:"render_js,omitempty"`
@@ -76,6 +76,14 @@ type ScrapeResponse struct {
 	Meta ScrapeMeta `json:"meta"`
 }
 
+// ScrapeFile is the bounded raw response payload returned when Formats includes FormatFile.
+type ScrapeFile struct {
+	Base64      string `json:"base64"`
+	ContentType string `json:"content_type"`
+	SizeBytes   int    `json:"size_bytes"`
+	Filename    string `json:"filename,omitempty"`
+}
+
 // ScrapeData is the content of a page. Batches, crawls and search results
 // return the same fields.
 type ScrapeData struct {
@@ -87,6 +95,7 @@ type ScrapeData struct {
 	HTML       string              `json:"html,omitempty"`
 	RawHTML    string              `json:"raw_html,omitempty"`
 	Screenshot string              `json:"screenshot,omitempty"`
+	File       *ScrapeFile         `json:"file,omitempty"`
 	Links      []LinkItem          `json:"links,omitempty"`
 	Images     []ImageItem         `json:"images,omitempty"`
 	Parsed     map[string][]string `json:"parsed,omitempty"`
@@ -99,25 +108,27 @@ type ScrapeData struct {
 
 // ScrapeMeta describes how a page was read and what it cost.
 type ScrapeMeta struct {
-	RequestID        string            `json:"request_id"`
-	StatusCode       int               `json:"status_code"`
-	Outcome          SiteOutcome       `json:"outcome,omitempty"`
-	ContentType      string            `json:"content_type"`
-	FetchedAt        time.Time         `json:"fetched_at"`
-	Cached           bool              `json:"cached"`
-	Country          string            `json:"country"`
-	Engine           string            `json:"engine,omitempty"`
-	TokensEstimated  int               `json:"tokens_estimated,omitempty"`
-	Truncated        bool              `json:"truncated,omitempty"`
-	Partial          bool              `json:"partial,omitempty"`
-	PartialReason    string            `json:"partial_reason,omitempty"`
-	OCRUsed          bool              `json:"ocr_used,omitempty"`
-	AIModel          string            `json:"ai_model,omitempty"`
-	CreditsUsed      int               `json:"credits_used"`
-	CreditsBreakdown *CreditsBreakdown `json:"credits_breakdown,omitempty"`
-	CreditsRemaining *int              `json:"credits_remaining,omitempty"`
-	DurationMS       int               `json:"duration_ms"`
-	Warnings         []string          `json:"warnings,omitempty"`
+	RequestID            string            `json:"request_id"`
+	StatusCode           int               `json:"status_code"`
+	Outcome              SiteOutcome       `json:"outcome,omitempty"`
+	ContentType          string            `json:"content_type"`
+	FetchedAt            time.Time         `json:"fetched_at"`
+	Cached               bool              `json:"cached"`
+	Country              string            `json:"country"`
+	Engine               string            `json:"engine,omitempty"`
+	TokensEstimated      int               `json:"tokens_estimated,omitempty"`
+	TokensTotalEstimated int               `json:"tokens_total_estimated,omitempty"`
+	Truncated            bool              `json:"truncated,omitempty"`
+	ExtractTruncated     bool              `json:"extract_truncated,omitempty"`
+	Partial              bool              `json:"partial,omitempty"`
+	PartialReason        string            `json:"partial_reason,omitempty"`
+	OCRUsed              bool              `json:"ocr_used,omitempty"`
+	AIModel              string            `json:"ai_model,omitempty"`
+	CreditsUsed          int               `json:"credits_used"`
+	CreditsBreakdown     *CreditsBreakdown `json:"credits_breakdown,omitempty"`
+	CreditsRemaining     *int              `json:"credits_remaining,omitempty"`
+	DurationMS           int               `json:"duration_ms"`
+	Warnings             []string          `json:"warnings,omitempty"`
 }
 
 // Scrape reads one page or PDF as it is now. Accepts [WithIdempotencyKey].

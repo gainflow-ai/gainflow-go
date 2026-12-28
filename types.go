@@ -29,6 +29,7 @@ const (
 	FormatImages     ScrapeFormat = "images"
 	FormatScreenshot ScrapeFormat = "screenshot"
 	FormatStructured ScrapeFormat = "structured"
+	FormatFile       ScrapeFormat = "file"
 )
 
 // SiteOutcome says whether a site answered with usable content.
@@ -74,6 +75,7 @@ type CreditsBreakdown struct {
 	Base      int `json:"base"`
 	Extract   int `json:"extract,omitempty"`
 	OCR       int `json:"ocr,omitempty"`
+	PDFPages  int `json:"pdf_pages,omitempty"`
 	RuleJudge int `json:"rule_judge,omitempty"`
 }
 

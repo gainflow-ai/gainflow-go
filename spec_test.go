@@ -26,6 +26,7 @@ var specTypes = []struct {
 	{ExtractOptions{}, "ScrapeExtractOptions"},
 	{ScrapeAction{}, "ScrapeAction"},
 	{ScrapeData{}, "ScrapeResponse/properties/data"},
+	{ScrapeFile{}, "ScrapeFile"},
 	{ScrapeMeta{}, "ScrapeResponse/properties/meta"},
 	{ChangeTrackingOptions{}, "ChangeTrackingOption"},
 	{ChangeTracking{}, "ChangeTrackingResult"},
