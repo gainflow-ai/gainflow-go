@@ -72,6 +72,7 @@ type CreateMonitorRequest struct {
 	SourceType    string                 `json:"source_type,omitempty"`
 	RecipeID      string                 `json:"recipe_id,omitempty"`
 	AlertMessage  *MonitorAlertMessage   `json:"alert_message,omitempty"`
+	AlertCadence  string                 `json:"alert_cadence,omitempty"`
 	Country       string                 `json:"country,omitempty"`
 	// WebhookID receives monitor.changed events.
 	WebhookID string `json:"webhook_id,omitempty"`
@@ -101,6 +102,7 @@ type UpdateMonitorRequest struct {
 	When          MonitorWhen            `json:"when,omitempty"`
 	Threshold     *MonitorThresholdInput `json:"threshold,omitempty"`
 	AlertMessage  *MonitorAlertMessage   `json:"alert_message,omitempty"`
+	AlertCadence  string                 `json:"alert_cadence,omitempty"`
 	WebhookID     *string                `json:"webhook_id,omitempty"`
 	// DestinationIDs replaces the destinations when not nil; an empty,
 	// non-nil slice detaches them all.
@@ -170,6 +172,7 @@ type Monitor struct {
 	SourceType                string                 `json:"source_type,omitempty"`
 	RecipeID                  string                 `json:"recipe_id,omitempty"`
 	AlertMessage              *MonitorAlertMessage   `json:"alert_message,omitempty"`
+	AlertCadence              string                 `json:"alert_cadence,omitempty"`
 	EstimatedCreditsPerMonth  int                    `json:"estimated_credits_per_month,omitempty"`
 	Country                   string                 `json:"country"`
 	WebhookID                 string                 `json:"webhook_id"`

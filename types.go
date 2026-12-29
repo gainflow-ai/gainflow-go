@@ -30,6 +30,7 @@ const (
 	FormatScreenshot ScrapeFormat = "screenshot"
 	FormatStructured ScrapeFormat = "structured"
 	FormatFile       ScrapeFormat = "file"
+	FormatTranscript ScrapeFormat = "transcript"
 )
 
 // SiteOutcome says whether a site answered with usable content.
@@ -66,8 +67,9 @@ type PageMetadata struct {
 	OGImage       string           `json:"og_image,omitempty"`
 	Favicon       string           `json:"favicon,omitempty"`
 	PublishedTime string           `json:"published_time,omitempty"`
-	ThemeColor    string           `json:"theme_color,omitempty"`
-	JSONLD        []map[string]any `json:"json_ld,omitempty"`
+	ThemeColor    string              `json:"theme_color,omitempty"`
+	JSONLD        []map[string]any    `json:"json_ld,omitempty"`
+	Transcript    *TranscriptMetadata `json:"transcript,omitempty"`
 }
 
 // CreditsBreakdown splits the credits a call used by what they paid for.

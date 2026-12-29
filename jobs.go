@@ -140,6 +140,7 @@ type CreateBatchRequest struct {
 	CustomIDs         []*string         `json:"custom_ids,omitempty"`
 	IgnoreInvalidURLs bool              `json:"ignore_invalid_urls,omitempty"`
 	Formats           []ScrapeFormat    `json:"formats,omitempty"`
+	Transcript        *TranscriptOption `json:"transcript,omitempty"`
 	OnlyMainContent   *bool             `json:"only_main_content,omitempty"`
 	IncludeSelectors  []string          `json:"include_selectors,omitempty"`
 	ExcludeSelectors  []string          `json:"exclude_selectors,omitempty"`

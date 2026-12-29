@@ -27,6 +27,11 @@ var specTypes = []struct {
 	{ScrapeAction{}, "ScrapeAction"},
 	{ScrapeData{}, "ScrapeResponse/properties/data"},
 	{ScrapeFile{}, "ScrapeFile"},
+	{TranscriptOption{}, "TranscriptOption"},
+	{TranscriptMetadata{}, "TranscriptMetadata"},
+	{TranscriptPayload{}, "TranscriptPayload"},
+	{TranscriptSegment{}, "TranscriptSegment"},
+	{TranscriptLanguageOption{}, "TranscriptLanguageOption"},
 	{ScrapeMeta{}, "ScrapeResponse/properties/meta"},
 	{ChangeTrackingOptions{}, "ChangeTrackingOption"},
 	{ChangeTracking{}, "ChangeTrackingResult"},
@@ -239,6 +244,17 @@ var specOperations = map[string]string{
 	"getRequestResult":              "ResultsService.Get",
 	"listBillingPrices":             "BillingService.Prices",
 	"getBillingSummary":             "BillingService.Summary",
+	"batchCreateMonitors":           "", // callable via Client.Do
+	"searchAds":                     "", // callable via Client.Do
+	"lookupCompanyAds":              "", // callable via Client.Do
+	"getCompanyAdsByDomain":         "", // callable via Client.Do
+	"queryAiSearch":                 "", // callable via Client.Do
+	"createAiSearchMonitor":         "", // callable via Client.Do
+	"listAiSearchMonitors":          "", // callable via Client.Do
+	"deleteAiSearchMonitor":         "", // callable via Client.Do
+	"createAiSearchPanel":           "", // callable via Client.Do
+	"getAiSearchCycle":              "", // callable via Client.Do
+	"getAiSearchPanelReport":        "", // callable via Client.Do
 }
 
 type openAPI struct {

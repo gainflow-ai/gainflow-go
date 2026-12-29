@@ -4,6 +4,15 @@ All notable changes to this module are listed here. The module follows
 [Semantic Versioning](https://semver.org); until 1.0 a minor version may change
 the API.
 
+## v0.7.3 - 2026-12-29
+
+- YouTube video transcript parity (1 credit): added `FormatTranscript` (`"transcript"`),
+  `TranscriptStatus`, `TranscriptLanguageOption`, `TranscriptSegment`, `TranscriptMetadata`,
+  `TranscriptPayload`, and `TranscriptOption` (with `Disabled: true` marshaling to `false`,
+  or `Language` / `Timestamps`).
+- Wired `Transcript` on `ScrapeRequest`, `CreateBatchRequest`, `ScrapeData`, and `PageMetadata`.
+- Refreshed vendored OpenAPI spec (`testdata/openapi.json`).
+
 ## v0.7.2 - 2026-12-28
 
 - Long-PDF tiered pricing parity: added `CreditsBreakdown.PDFPages` (`pdf_pages`).
