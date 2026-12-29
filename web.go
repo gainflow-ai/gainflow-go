@@ -13,6 +13,8 @@ type ScrapeRequest struct {
 	URL string `json:"url"`
 	// Formats defaults to markdown.
 	Formats []ScrapeFormat `json:"formats,omitempty"`
+	// Transcript configures YouTube video transcript retrieval (included at 1 credit).
+	Transcript *TranscriptOption `json:"transcript,omitempty"`
 	// OnlyMainContent drops navigation, headers and footers (default true).
 	OnlyMainContent *bool `json:"only_main_content,omitempty"`
 	// MaxTokens caps the Markdown length (100 to 200,000).
@@ -100,6 +102,8 @@ type ScrapeData struct {
 	Images     []ImageItem         `json:"images,omitempty"`
 	Parsed     map[string][]string `json:"parsed,omitempty"`
 	Structured map[string]any      `json:"structured,omitempty"`
+	// Transcript is set on YouTube video reads when Formats includes FormatTranscript.
+	Transcript *TranscriptPayload `json:"transcript,omitempty"`
 	// Extracted holds the fields asked for in ScrapeRequest.Extract.
 	Extracted json.RawMessage `json:"extracted,omitempty"`
 	// ChangeTracking is set when the request asked for it.

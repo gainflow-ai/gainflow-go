@@ -3,7 +3,7 @@
 [![Go Reference](https://pkg.go.dev/badge/github.com/gainflow-ai/gainflow-go.svg)](https://pkg.go.dev/github.com/gainflow-ai/gainflow-go)
 [![CI](https://github.com/gainflow-ai/gainflow-go/actions/workflows/ci.yml/badge.svg)](https://github.com/gainflow-ai/gainflow-go/actions/workflows/ci.yml)
 
-The official Go client for the [Gainflow API](https://docs.gainflow.ai): read any public web page as clean Markdown or JSON, search the web, map and crawl sites, read thousands of URLs in a batch, look up brand kits with KYB audits, and watch pages for changes with alerts by webhook, e-mail, Slack or Telegram.
+The official Go client for the [Gainflow API](https://docs.gainflow.ai): read any public web page, PDF or YouTube video (with full spoken transcript and timestamps at 1 credit) as clean Markdown or JSON, search the web, map and crawl sites, read thousands of URLs in a batch, look up brand kits with KYB audits, and watch pages for changes with alerts by webhook, e-mail, Slack or Telegram.
 
 - One `*gainflow.Client`, safe for concurrent use, with every method taking a `context.Context` first.
 - Reads `GAINFLOW_API_KEY` from the environment.
@@ -85,6 +85,22 @@ if err != nil {
 }
 if c := page.Data.ChangeTracking; c.Status == gainflow.ChangeTrackingChanged && c.Diff != nil {
 	fmt.Println(c.Diff.Text) // a unified diff
+}
+```
+
+On YouTube video URLs, `Scrape` includes the full spoken transcript with timestamps in `Data.Markdown` at 1 credit. Pass `FormatTranscript` and `Transcript` to pick a caption language or read structured `Data.Transcript.Segments`:
+
+```go
+video, err := gf.Scrape(ctx, &gainflow.ScrapeRequest{
+	URL:        "https://www.youtube.com/watch?v=arj7oStGLkU",
+	Formats:    []gainflow.ScrapeFormat{gainflow.FormatMarkdown, gainflow.FormatTranscript},
+	Transcript: &gainflow.TranscriptOption{Language: "pl"},
+})
+if err != nil {
+	log.Fatal(err)
+}
+if tr := video.Data.Transcript; tr != nil && tr.Status == gainflow.TranscriptStatusOK {
+	fmt.Println(len(tr.Segments), *tr.Language)
 }
 ```
 
