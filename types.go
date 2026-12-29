@@ -59,14 +59,14 @@ type ImageItem struct {
 
 // PageMetadata is what a page says about itself in its head.
 type PageMetadata struct {
-	Description   string           `json:"description,omitempty"`
-	Language      string           `json:"language,omitempty"`
-	CanonicalURL  string           `json:"canonical_url,omitempty"`
-	Author        string           `json:"author,omitempty"`
-	SiteName      string           `json:"site_name,omitempty"`
-	OGImage       string           `json:"og_image,omitempty"`
-	Favicon       string           `json:"favicon,omitempty"`
-	PublishedTime string           `json:"published_time,omitempty"`
+	Description   string              `json:"description,omitempty"`
+	Language      string              `json:"language,omitempty"`
+	CanonicalURL  string              `json:"canonical_url,omitempty"`
+	Author        string              `json:"author,omitempty"`
+	SiteName      string              `json:"site_name,omitempty"`
+	OGImage       string              `json:"og_image,omitempty"`
+	Favicon       string              `json:"favicon,omitempty"`
+	PublishedTime string              `json:"published_time,omitempty"`
 	ThemeColor    string              `json:"theme_color,omitempty"`
 	JSONLD        []map[string]any    `json:"json_ld,omitempty"`
 	Transcript    *TranscriptMetadata `json:"transcript,omitempty"`
