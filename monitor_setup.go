@@ -27,19 +27,20 @@ type MonitorTargetItem struct {
 // MonitorDraftConfig is a ready-to-POST monitor configuration derived from a
 // live dry-run or recipe resolution.
 type MonitorDraftConfig struct {
-	URL           string         `json:"url"`
-	Name          string         `json:"name"`
-	SourceType    string         `json:"source_type"`
-	DiffMode      string         `json:"diff_mode"`
-	RenderJS      bool           `json:"render_js"`
-	Proxy         ProxyMode      `json:"proxy"`
-	Country       string         `json:"country,omitempty"`
-	IntervalSec   int            `json:"interval_sec"`
-	When          MonitorWhen    `json:"when"`
-	Parts         []MonitorPart  `json:"parts,omitempty"`
-	ExtractSchema map[string]any `json:"extract_schema,omitempty"`
-	Prompt        string         `json:"prompt,omitempty"`
-	RecipeID      string         `json:"recipe_id,omitempty"`
+	URL                  string         `json:"url"`
+	Name                 string         `json:"name"`
+	SourceType           string         `json:"source_type"`
+	DiffMode             string         `json:"diff_mode"`
+	RenderJS             bool           `json:"render_js"`
+	PreferMonthlyBilling bool           `json:"prefer_monthly_billing,omitempty"`
+	Proxy                ProxyMode      `json:"proxy"`
+	Country              string         `json:"country,omitempty"`
+	IntervalSec          int            `json:"interval_sec"`
+	When                 MonitorWhen    `json:"when"`
+	Parts                []MonitorPart  `json:"parts,omitempty"`
+	ExtractSchema        map[string]any `json:"extract_schema,omitempty"`
+	Prompt               string         `json:"prompt,omitempty"`
+	RecipeID             string         `json:"recipe_id,omitempty"`
 	// Threshold is the numeric rule of this setup, nil when it has none.
 	Threshold *MonitorThresholdInput `json:"threshold,omitempty"`
 }

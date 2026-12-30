@@ -118,6 +118,16 @@ gf.Brands.Lookup(ctx, &gainflow.BrandLookupRequest{Email: "jane@linear.app"})
 gf.Brands.Batch(ctx, &gainflow.BrandBatchRequest{Domains: []string{"stripe.com", "linear.app"}})
 gf.Brands.DesignMD(ctx, "linear.app", nil) // DESIGN.md as a string
 gainflow.LogoURL("stripe.com", &gainflow.LogoOptions{Size: 128, Format: "png"})
+gf.Brands.CreateProfile(ctx, &gainflow.CreateStoreBrandProfileRequest{StoreURL: "https://gainflow.ai", Pages: []gainflow.StoreBrandProfilePageInput{{URL: "https://gainflow.ai/", Label: "homepage"}, {URL: "https://gainflow.ai/pricing", Label: "pricing"}}})
+gf.Brands.ListProfiles(ctx, nil)
+gf.Brands.GetProfile(ctx, profileID, nil)
+gf.Brands.GetProfileDesignMD(ctx, profileID, nil)
+gf.Brands.CancelProfile(ctx, profileID)
+
+// Public ad transparency libraries
+gf.Ads.Search(ctx, &gainflow.AdSearchRequest{Query: "crm software", Country: "US", Limit: 25})
+gf.Ads.Company(ctx, &gainflow.AdCompanyRequest{Domain: "linear.app", Include: []string{"brand"}})
+gf.Ads.GetCompany(ctx, "linear.app", &gainflow.AdCompanyParams{Country: "US", Limit: 25})
 
 // Crawls and batches
 gf.Crawls.Create(ctx, &gainflow.CreateCrawlRequest{URL: "https://docs.gainflow.ai", MaxPages: 50})
@@ -135,6 +145,7 @@ gf.Monitors.Recipes(ctx)
 gf.Monitors.ResolveRecipe(ctx, "pricing", &gainflow.MonitorRecipeResolveRequest{Input: "gainflow.ai"})
 gf.Monitors.DryRun(ctx, &gainflow.CreateMonitorRequest{URL: "https://gainflow.ai/pricing", Prompt: "Alert when Pro drops below $80"})
 gf.Monitors.Create(ctx, &gainflow.CreateMonitorRequest{URL: url, Threshold: &gainflow.MonitorThresholdInput{Op: gainflow.ThresholdLT, Value: 80, Currency: gainflow.Ptr("USD")}, IntervalSec: 3600, DestinationIDs: []string{destinationID}})
+gf.Monitors.CreateBatch(ctx, &gainflow.CreateMonitorsBatchRequest{SkipExisting: true, Monitors: []gainflow.CreateMonitorRequest{{URL: "https://gainflow.ai/pricing", IntervalSec: 86400, RecipeID: "pricing", PreferMonthlyBilling: true}}})
 gf.Monitors.Update(ctx, id, &gainflow.UpdateMonitorRequest{Status: gainflow.MonitorPaused})
 gf.Monitors.Run(ctx, id)
 gf.Monitors.Events(ctx, id, nil)

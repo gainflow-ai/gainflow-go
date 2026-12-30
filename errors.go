@@ -23,6 +23,7 @@ const (
 	CodeResultZDR          = "RESULT_ZDR"
 	CodeResultExpired      = "RESULT_EXPIRED"
 	CodeResultUnavailable  = "RESULT_UNAVAILABLE"
+	CodeServiceUnavailable = "SERVICE_UNAVAILABLE"
 	CodeUpstreamFailed     = "UPSTREAM_FAILED"
 	CodeInternalError      = "INTERNAL_ERROR"
 )
@@ -60,6 +61,12 @@ type Error struct {
 	Domain string
 	// ContactEmail is where to ask for access to a site that is not supported.
 	ContactEmail string
+	// Reason is a machine-readable sub-reason when a finer classification than Code applies.
+	Reason string
+	// AttemptsRemaining reports remaining verification attempts before a flow locks.
+	AttemptsRemaining *int
+	// SignInURL is the console sign-in URL when an anonymous trial needs an account.
+	SignInURL string
 }
 
 func (e *Error) Error() string {
@@ -94,6 +101,9 @@ type problemBody struct {
 	ExpiredAt          string `json:"expired_at"`
 	Domain             string `json:"domain"`
 	ContactEmail       string `json:"contact_email"`
+	Reason             string `json:"reason"`
+	AttemptsRemaining  *int   `json:"attempts_remaining"`
+	SignInURL          string `json:"sign_in_url"`
 }
 
 func newError(resp *http.Response, body []byte, retryAfter time.Duration, hasRetryAfter bool) *Error {
@@ -113,6 +123,9 @@ func newError(resp *http.Response, body []byte, retryAfter time.Duration, hasRet
 		ExpiredAt:          p.ExpiredAt,
 		Domain:             p.Domain,
 		ContactEmail:       p.ContactEmail,
+		Reason:             p.Reason,
+		AttemptsRemaining:  p.AttemptsRemaining,
+		SignInURL:          p.SignInURL,
 	}
 	if p.Status != 0 {
 		e.StatusCode = p.Status

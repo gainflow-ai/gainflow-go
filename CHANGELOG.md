@@ -4,6 +4,20 @@ All notable changes to this module are listed here. The module follows
 [Semantic Versioning](https://semver.org); until 1.0 a minor version may change
 the API.
 
+## v0.8.0 - 2026-12-30
+
+- Academic citation metadata parity: `CitationMetadata` on `PageMetadata` (`data.metadata.citation`).
+- Multi-page store brand profiles: added `Brands.CreateProfile` (`POST /v1/brands/profiles`),
+  `Brands.ListProfiles` (`GET /v1/brands/profiles`), `Brands.GetProfile` (`GET /v1/brands/profiles/{profile_id}`),
+  `Brands.GetProfileDesignMD` (`format=design_md`), and `Brands.CancelProfile` (`POST /v1/brands/profiles/{profile_id}/cancel`).
+- Batch monitor creation & monitor parity: added `Monitors.CreateBatch` (`POST /v1/monitors/batch`),
+  `PreferMonthlyBilling` on `CreateMonitorRequest`, `UpdateMonitorRequest`, `Monitor`, and `MonitorDraftConfig`,
+  and `"ad_library"` source type support.
+- Public ad transparency libraries: added `Ads.Search` (`POST /v1/ads/search`),
+  `Ads.Company` (`POST /v1/ads/company`), and `Ads.GetCompany` (`GET /v1/ads/company/{domain}`).
+- Error metadata parity: added `Reason`, `AttemptsRemaining`, and `SignInURL` on `*gainflow.Error`.
+- Refreshed vendored OpenAPI spec (`testdata/openapi.json`).
+
 ## v0.7.3 - 2026-12-29
 
 - YouTube video transcript parity (1 credit): added `FormatTranscript` (`"transcript"`),
