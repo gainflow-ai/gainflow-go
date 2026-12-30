@@ -61,19 +61,20 @@ type CreateMonitorRequest struct {
 	// IntervalSec is 300 to 604,800 seconds (default 3,600).
 	IntervalSec int `json:"interval_sec,omitempty"`
 	// DiffMode is "text" (default), "json" or "semantic".
-	DiffMode      string                 `json:"diff_mode,omitempty"`
-	RenderJS      bool                   `json:"render_js,omitempty"`
-	Prompt        string                 `json:"prompt,omitempty"`
-	Parse         map[string]string      `json:"parse,omitempty"`
-	Parts         []MonitorPart          `json:"parts,omitempty"`
-	ExtractSchema map[string]any         `json:"extract_schema,omitempty"`
-	When          MonitorWhen            `json:"when,omitempty"`
-	Threshold     *MonitorThresholdInput `json:"threshold,omitempty"`
-	SourceType    string                 `json:"source_type,omitempty"`
-	RecipeID      string                 `json:"recipe_id,omitempty"`
-	AlertMessage  *MonitorAlertMessage   `json:"alert_message,omitempty"`
-	AlertCadence  string                 `json:"alert_cadence,omitempty"`
-	Country       string                 `json:"country,omitempty"`
+	DiffMode             string                 `json:"diff_mode,omitempty"`
+	RenderJS             bool                   `json:"render_js,omitempty"`
+	PreferMonthlyBilling bool                   `json:"prefer_monthly_billing,omitempty"`
+	Prompt               string                 `json:"prompt,omitempty"`
+	Parse                map[string]string      `json:"parse,omitempty"`
+	Parts                []MonitorPart          `json:"parts,omitempty"`
+	ExtractSchema        map[string]any         `json:"extract_schema,omitempty"`
+	When                 MonitorWhen            `json:"when,omitempty"`
+	Threshold            *MonitorThresholdInput `json:"threshold,omitempty"`
+	SourceType           string                 `json:"source_type,omitempty"`
+	RecipeID             string                 `json:"recipe_id,omitempty"`
+	AlertMessage         *MonitorAlertMessage   `json:"alert_message,omitempty"`
+	AlertCadence         string                 `json:"alert_cadence,omitempty"`
+	Country              string                 `json:"country,omitempty"`
 	// WebhookID receives monitor.changed events.
 	WebhookID string `json:"webhook_id,omitempty"`
 	// DestinationIDs are e-mail, Slack, Telegram or webhook destinations.
@@ -92,22 +93,23 @@ type CreateMonitorRequest struct {
 // UpdateMonitorRequest changes a monitor. Fields left at their zero value are
 // not changed; the Clear fields send null to remove a value.
 type UpdateMonitorRequest struct {
-	Name          *string                `json:"name,omitempty"`
-	Status        MonitorStatus          `json:"status,omitempty"`
-	IntervalSec   int                    `json:"interval_sec,omitempty"`
-	RenderJS      *bool                  `json:"render_js,omitempty"`
-	Prompt        *string                `json:"prompt,omitempty"`
-	Parts         []MonitorPart          `json:"parts,omitempty"`
-	ExtractSchema map[string]any         `json:"extract_schema,omitempty"`
-	When          MonitorWhen            `json:"when,omitempty"`
-	Threshold     *MonitorThresholdInput `json:"threshold,omitempty"`
-	AlertMessage  *MonitorAlertMessage   `json:"alert_message,omitempty"`
-	AlertCadence  string                 `json:"alert_cadence,omitempty"`
-	WebhookID     *string                `json:"webhook_id,omitempty"`
+	Name                 *string                `json:"name,omitempty"`
+	Status               MonitorStatus          `json:"status,omitempty"`
+	IntervalSec          int                    `json:"interval_sec,omitempty"`
+	RenderJS             *bool                  `json:"render_js,omitempty"`
+	PreferMonthlyBilling *bool                  `json:"prefer_monthly_billing,omitempty"`
+	Prompt               *string                `json:"prompt,omitempty"`
+	Parts                []MonitorPart          `json:"parts,omitempty"`
+	ExtractSchema        map[string]any         `json:"extract_schema,omitempty"`
+	When                 MonitorWhen            `json:"when,omitempty"`
+	Threshold            *MonitorThresholdInput `json:"threshold,omitempty"`
+	AlertMessage         *MonitorAlertMessage   `json:"alert_message,omitempty"`
+	AlertCadence         string                 `json:"alert_cadence,omitempty"`
+	WebhookID            *string                `json:"webhook_id,omitempty"`
 	// DestinationIDs replaces the destinations when not nil; an empty,
 	// non-nil slice detaches them all.
 	DestinationIDs []string `json:"destination_ids"`
-	// SourceType is "page", "x_posts", "github_releases" or "status_page".
+	// SourceType is "page", "x_posts", "github_releases", "status_page" or "ad_library".
 	SourceType string `json:"source_type,omitempty"`
 	// RecipeID names the recipe the monitor came from; ClearRecipe removes it.
 	RecipeID string `json:"recipe_id,omitempty"`
@@ -162,6 +164,7 @@ type Monitor struct {
 	IntervalSec               int                    `json:"interval_sec"`
 	DiffMode                  string                 `json:"diff_mode"`
 	RenderJS                  bool                   `json:"render_js"`
+	PreferMonthlyBilling      bool                   `json:"prefer_monthly_billing"`
 	Prompt                    string                 `json:"prompt"`
 	Parts                     []MonitorPart          `json:"parts,omitempty"`
 	ExtractSchema             map[string]any         `json:"extract_schema,omitempty"`
@@ -278,6 +281,52 @@ func (s *MonitorsService) Create(ctx context.Context, req *CreateMonitorRequest,
 		return nil, errors.New("gainflow: CreateMonitorRequest.URL is required")
 	}
 	return s.monitor(ctx, http.MethodPost, "/v1/monitors", req, opts)
+}
+
+// CreateMonitorsBatchRequest creates up to 20 monitors in one transaction.
+type CreateMonitorsBatchRequest struct {
+	Monitors     []CreateMonitorRequest `json:"monitors"`
+	SkipExisting bool                   `json:"skip_existing,omitempty"`
+}
+
+// MonitorBatchItemError describes why one item in a monitor batch failed.
+type MonitorBatchItemError struct {
+	Code   string `json:"code"`
+	Title  string `json:"title"`
+	Detail string `json:"detail,omitempty"`
+}
+
+// MonitorBatchItemResult is the outcome for one item in a monitor batch.
+type MonitorBatchItemResult struct {
+	Index      int                    `json:"index"`
+	URL        *string                `json:"url"`
+	OK         bool                   `json:"ok"`
+	Status     string                 `json:"status,omitempty"`
+	Monitor    *Monitor               `json:"monitor,omitempty"`
+	StatusCode int                    `json:"status_code,omitempty"`
+	Error      *MonitorBatchItemError `json:"error,omitempty"`
+}
+
+// CreateMonitorsBatchResponse is the answer to [MonitorsService.CreateBatch].
+type CreateMonitorsBatchResponse struct {
+	Items    []MonitorBatchItemResult `json:"items"`
+	Total    int                      `json:"total"`
+	Created  int                      `json:"created"`
+	Existing int                      `json:"existing"`
+	Failed   int                      `json:"failed"`
+}
+
+// CreateBatch creates up to 20 monitors in one transaction and queues their
+// baselines asynchronously. Accepts [WithIdempotencyKey].
+func (s *MonitorsService) CreateBatch(ctx context.Context, req *CreateMonitorsBatchRequest, opts ...RequestOption) (*CreateMonitorsBatchResponse, error) {
+	if req == nil || len(req.Monitors) == 0 {
+		return nil, errors.New("gainflow: CreateMonitorsBatchRequest.Monitors is required")
+	}
+	var out CreateMonitorsBatchResponse
+	if err := s.c.Do(ctx, http.MethodPost, "/v1/monitors/batch", req, &out, opts...); err != nil {
+		return nil, err
+	}
+	return &out, nil
 }
 
 // Get returns a monitor.

@@ -177,6 +177,19 @@ var specTypes = []struct {
 	{MonitorRecipeResolveRequest{}, "MonitorRecipeResolveRequest"},
 	{MonitorRecipeResolution{}, "MonitorRecipeResolveResponse"},
 	{MonitorRecipeValue{}, "MonitorRecipeResolveResponse/properties/now/items"},
+	{CreateMonitorsBatchRequest{}, "CreateMonitorsBatchRequest"},
+	{MonitorBatchItemError{}, "MonitorBatchItemError"},
+	{MonitorBatchItemResult{}, "MonitorBatchItemResult"},
+	{CreateMonitorsBatchResponse{}, "CreateMonitorsBatchResponse"},
+	{CreateStoreBrandProfileRequest{}, "CreateStoreBrandProfileRequest"},
+	{StoreBrandProfileResponse{}, "StoreBrandProfileResponse"},
+	{StoreBrandProfileProgress{}, "StoreBrandProfileResponse/properties/progress"},
+	{StoreBrandProfileCredits{}, "StoreBrandProfileResponse/properties/credits"},
+	{StoreBrandProfileListResponse{}, "StoreBrandProfileListResponse"},
+	{AdSearchRequest{}, "AdSearchRequest"},
+	{AdCompanyRequest{}, "AdCompanyRequest"},
+	{AdPlatformAdvertiserIDs{}, "AdCompanyRequest/properties/platform_advertiser_ids"},
+	{AdsQueryResponse{}, "AdsQueryResponse"},
 }
 
 // omittedFields are schema properties this SDK leaves out on purpose: the
@@ -198,6 +211,13 @@ var specOperations = map[string]string{
 	"getBrandLogo":                  "", // an image; LogoURL builds its URL
 	"lookupBrand":                   "BrandsService.Lookup",
 	"batchLookupBrands":             "BrandsService.Batch",
+	"createStoreBrandProfile":       "BrandsService.CreateProfile",
+	"listStoreBrandProfiles":        "BrandsService.ListProfiles",
+	"getStoreBrandProfile":          "BrandsService.GetProfile, BrandsService.GetProfileDesignMD",
+	"cancelStoreBrandProfile":       "BrandsService.CancelProfile",
+	"searchAds":                     "AdsService.Search",
+	"lookupCompanyAds":              "AdsService.Company",
+	"getCompanyAdsByDomain":         "AdsService.GetCompany",
 	"createCrawl":                   "CrawlsService.Create",
 	"listCrawls":                    "CrawlsService.List",
 	"getCrawl":                      "CrawlsService.Get",
@@ -210,6 +230,7 @@ var specOperations = map[string]string{
 	"getBatchExport":                "BatchesService.GetExport",
 	"cancelBatch":                   "BatchesService.Cancel",
 	"createMonitor":                 "MonitorsService.Create",
+	"batchCreateMonitors":           "MonitorsService.CreateBatch",
 	"listMonitors":                  "MonitorsService.List",
 	"getMonitor":                    "MonitorsService.Get",
 	"updateMonitor":                 "MonitorsService.Update",
@@ -245,17 +266,6 @@ var specOperations = map[string]string{
 	"getRequestResult":              "ResultsService.Get",
 	"listBillingPrices":             "BillingService.Prices",
 	"getBillingSummary":             "BillingService.Summary",
-	"batchCreateMonitors":           "", // callable via Client.Do
-	"searchAds":                     "", // callable via Client.Do
-	"lookupCompanyAds":              "", // callable via Client.Do
-	"getCompanyAdsByDomain":         "", // callable via Client.Do
-	"queryAiSearch":                 "", // callable via Client.Do
-	"createAiSearchMonitor":         "", // callable via Client.Do
-	"listAiSearchMonitors":          "", // callable via Client.Do
-	"deleteAiSearchMonitor":         "", // callable via Client.Do
-	"createAiSearchPanel":           "", // callable via Client.Do
-	"getAiSearchCycle":              "", // callable via Client.Do
-	"getAiSearchPanelReport":        "", // callable via Client.Do
 }
 
 type openAPI struct {
