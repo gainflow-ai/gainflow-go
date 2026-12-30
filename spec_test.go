@@ -38,6 +38,7 @@ var specTypes = []struct {
 	{ChangeTrackingDiff{}, "ChangeTrackingDiff"},
 	{ChangeTrackingError{}, "ChangeTrackingError"},
 	{PageMetadata{}, "PageMetadata"},
+	{CitationMetadata{}, "CitationMetadata"},
 	{LinkItem{}, "LinkItem"},
 	{ImageItem{}, "ImageItem"},
 	{CreditsBreakdown{}, "CreditsBreakdown"},

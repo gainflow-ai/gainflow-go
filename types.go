@@ -57,6 +57,21 @@ type ImageItem struct {
 	Alt string `json:"alt,omitempty"`
 }
 
+// CitationMetadata holds scholarly fields extracted from Highwire Press /
+// Google Scholar <meta name="citation_*"> tags on academic paper pages.
+type CitationMetadata struct {
+	Title    string   `json:"title,omitempty"`
+	Authors  []string `json:"authors,omitempty"`
+	Date     string   `json:"date,omitempty"`
+	PDFURL   string   `json:"pdf_url,omitempty"`
+	HTMLURL  string   `json:"html_url,omitempty"`
+	DOI      string   `json:"doi,omitempty"`
+	ArXivID  string   `json:"arxiv_id,omitempty"`
+	PMID     string   `json:"pmid,omitempty"`
+	Journal  string   `json:"journal,omitempty"`
+	Abstract string   `json:"abstract,omitempty"`
+}
+
 // PageMetadata is what a page says about itself in its head.
 type PageMetadata struct {
 	Description   string              `json:"description,omitempty"`
@@ -70,6 +85,7 @@ type PageMetadata struct {
 	ThemeColor    string              `json:"theme_color,omitempty"`
 	JSONLD        []map[string]any    `json:"json_ld,omitempty"`
 	Transcript    *TranscriptMetadata `json:"transcript,omitempty"`
+	Citation      *CitationMetadata   `json:"citation,omitempty"`
 }
 
 // CreditsBreakdown splits the credits a call used by what they paid for.
