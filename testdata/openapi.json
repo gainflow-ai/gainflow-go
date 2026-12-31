@@ -7038,9 +7038,9 @@
             "type": "integer",
             "minimum": 1000,
             "maximum": 120000,
-            "default": 15000,
-            "example": 15000,
-            "description": "Total per-request scrape budget in milliseconds (1,000 to 120,000; default 15,000). Individual upstream fetch/browser hops are capped at 60,000 ms; use POST /v1/batches for heavier asynchronous workloads."
+            "default": 60000,
+            "example": 60000,
+            "description": "Total per-request scrape budget in milliseconds (1,000 to 120,000; default 60,000). Individual upstream fetch/browser hops are capped at 60,000 ms; use POST /v1/batches for heavier asynchronous workloads."
           },
           "render_js": {
             "type": "boolean",
@@ -7102,7 +7102,7 @@
           "only_main_content": true,
           "proxy": "auto",
           "max_age_sec": 86400,
-          "timeout_ms": 15000
+          "timeout_ms": 60000
         }
       },
       "ChangeTrackingOption": {

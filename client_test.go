@@ -312,3 +312,47 @@ func TestParseRetryAfter(t *testing.T) {
 		t.Errorf("date: %v %v", got, ok)
 	}
 }
+
+func TestDefaultAndScrapeAutoScalingTimeout(t *testing.T) {
+	c, err := NewClient(WithAPIKey("gf_live_test"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.httpClient.Timeout != 80*time.Second {
+		t.Fatalf("default timeout = %v, want 80s", c.httpClient.Timeout)
+	}
+
+	// Verify Scrape extends per-call HTTP timeout when req.TimeoutMS + 15s exceeds client timeout
+	// without mutating the shared Client.httpClient.
+	var sawDeadline time.Duration
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, 200, `{"data":{"url":"https://example.com","final_url":"https://example.com","markdown":"ok"},"meta":{"request_id":"r1","status_code":200,"outcome":"ok","content_type":"text/html","fetched_at":"2026-12-31T10:00:00Z","cached":false,"country":"US","credits_used":1,"duration_ms":10}}`)
+	}))
+	t.Cleanup(srv.Close)
+	rt := roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		if dl, ok := req.Context().Deadline(); ok {
+			sawDeadline = time.Until(dl)
+		}
+		return http.DefaultTransport.RoundTrip(req)
+	})
+	sc, err := NewClient(
+		WithAPIKey("gf_live_test"),
+		WithBaseURL(srv.URL),
+		WithHTTPClient(&http.Client{Timeout: 80 * time.Second, Transport: rt}),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := sc.Scrape(context.Background(), &ScrapeRequest{
+		URL:       "https://example.com",
+		TimeoutMS: 120_000,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if sawDeadline < 130*time.Second || sawDeadline > 140*time.Second {
+		t.Fatalf("expected scaled HTTP deadline ~135s, got %v", sawDeadline)
+	}
+	if sc.httpClient.Timeout != 80*time.Second {
+		t.Fatalf("shared client timeout mutated to %v", sc.httpClient.Timeout)
+	}
+}

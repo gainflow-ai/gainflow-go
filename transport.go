@@ -75,12 +75,19 @@ func (c *Client) sendWithContentType(ctx context.Context, method, path, accept s
 	keyed := c.resolveIdempotencyKey(method, &rc)
 	polls := 0
 
+	httpClient := c.httpClient
+	if rc.minTimeout > 0 && httpClient.Timeout > 0 && rc.minTimeout > httpClient.Timeout {
+		hc := *httpClient
+		hc.Timeout = rc.minTimeout
+		httpClient = &hc
+	}
+
 	for attempt := 0; ; attempt++ {
 		req, err := c.newRequest(ctx, method, target, accept, payload, &rc)
 		if err != nil {
 			return nil, "", err
 		}
-		resp, err := c.httpClient.Do(req)
+		resp, err := httpClient.Do(req)
 		if err != nil {
 			if ctx.Err() != nil {
 				return nil, "", ctx.Err()

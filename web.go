@@ -36,7 +36,7 @@ type ScrapeRequest struct {
 	MaxAgeSec *int `json:"max_age_sec,omitempty"`
 	// ZDR skips caching and result retention (Scale and Enterprise plans).
 	ZDR bool `json:"zdr,omitempty"`
-	// TimeoutMS is the page load budget (1,000 to 120,000, default 15,000).
+	// TimeoutMS is the page load budget (1,000 to 120,000, default 60,000).
 	TimeoutMS int `json:"timeout_ms,omitempty"`
 	// ReturnPartial returns HTTP 200 with the fetched page and Meta.Partial=true
 	// at base page cost (plus any long-PDF page surcharge) when post-fetch extract or OCR fails.
@@ -140,8 +140,13 @@ func (c *Client) Scrape(ctx context.Context, req *ScrapeRequest, opts ...Request
 	if req == nil || req.URL == "" {
 		return nil, errors.New("gainflow: ScrapeRequest.URL is required")
 	}
+	callOpts := opts
+	if req.TimeoutMS > 0 {
+		needed := time.Duration(req.TimeoutMS)*time.Millisecond + 15*time.Second
+		callOpts = append(append([]RequestOption(nil), opts...), withMinTimeout(needed))
+	}
 	var out ScrapeResponse
-	if err := c.Do(ctx, http.MethodPost, "/v1/scrape", req, &out, opts...); err != nil {
+	if err := c.Do(ctx, http.MethodPost, "/v1/scrape", req, &out, callOpts...); err != nil {
 		return nil, err
 	}
 	return &out, nil

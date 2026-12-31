@@ -29,7 +29,7 @@ import (
 )
 
 // Version is the version of this SDK, sent in the User-Agent header.
-const Version = "0.8.0"
+const Version = "0.8.1"
 
 const (
 	// DefaultBaseURL is the Gainflow REST API.
@@ -37,7 +37,7 @@ const (
 	// DefaultLogoCDNURL serves brand logos as images (see [LogoURL]).
 	DefaultLogoCDNURL = "https://img.gainflow.ai"
 
-	defaultTimeout    = 65 * time.Second
+	defaultTimeout    = 80 * time.Second
 	defaultMaxRetries = 2
 	maxMaxRetries     = 5
 )
@@ -104,7 +104,7 @@ func WithBaseURL(url string) Option {
 }
 
 // WithHTTPClient sets the HTTP client used for every call. Its Timeout, if
-// set, limits each attempt. The default client has a 65 second timeout.
+// set, limits each attempt. The default client has an 80 second timeout.
 func WithHTTPClient(hc *http.Client) Option {
 	return func(c *Client) {
 		if hc != nil {
@@ -189,6 +189,15 @@ type RequestOption func(*requestConfig)
 type requestConfig struct {
 	idempotencyKey string
 	headers        http.Header
+	minTimeout     time.Duration
+}
+
+func withMinTimeout(d time.Duration) RequestOption {
+	return func(rc *requestConfig) {
+		if d > rc.minTimeout {
+			rc.minTimeout = d
+		}
+	}
 }
 
 // WithIdempotencyKey sends an Idempotency-Key header (at most 128 characters).
