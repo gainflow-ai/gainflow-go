@@ -4,6 +4,16 @@ All notable changes to this module are listed here. The module follows
 [Semantic Versioning](https://semver.org); until 1.0 a minor version may change
 the API.
 
+## v0.8.1 - 2026-12-31
+
+- Default HTTP client timeout raised from 65 s to 80 s to cover the new 60,000 ms
+  default `POST /v1/scrape` budget plus server-side blocked-site escalation headroom.
+- `Client.Scrape` now automatically extends the per-call HTTP client timeout to
+  `timeout_ms + 15 s` when `ScrapeRequest.TimeoutMS` exceeds the client's timeout
+  (without mutating the shared `*http.Client` or shrinking larger custom timeouts).
+- Updated `ScrapeRequest.TimeoutMS` documentation and vendored `testdata/openapi.json`
+  for the `60,000` ms default.
+
 ## v0.8.0 - 2026-12-30
 
 - Academic citation metadata parity: `CitationMetadata` on `PageMetadata` (`data.metadata.citation`).

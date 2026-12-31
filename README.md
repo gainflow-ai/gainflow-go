@@ -61,7 +61,7 @@ gf, err := gainflow.NewClient(
 	gainflow.WithAPIKey("gf_live_..."),               // default: GAINFLOW_API_KEY
 	gainflow.WithKeyless(),                           // anonymous trial for Scrape / Search (no key needed)
 	gainflow.WithBaseURL("https://api.gainflow.ai"),  // default: GAINFLOW_BASE_URL
-	gainflow.WithTimeout(65*time.Second),             // per attempt
+	gainflow.WithTimeout(80*time.Second),             // per attempt
 	gainflow.WithMaxRetries(2),                       // 0 to 5
 	gainflow.WithHTTPClient(&http.Client{}),          // bring your own client
 	gainflow.WithUserAgent("my-app/1.0"),
