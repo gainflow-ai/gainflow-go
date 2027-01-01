@@ -4,6 +4,16 @@ All notable changes to this module are listed here. The module follows
 [Semantic Versioning](https://semver.org); until 1.0 a minor version may change
 the API.
 
+## v0.10.0 - 2027-01-01
+
+- Store Brand Profiles webhooks and destinations: added `WebhookID`, `Webhook` (ephemeral
+  per-job webhook returning one-time `WebhookSecret`), and `DestinationIDs` on
+  `CreateStoreBrandProfileRequest`, plus `EventBrandProfileCompleted` (`"brand_profile.completed"`).
+- Store Brand Profiles LRO polling helpers: added `Brands.WaitForProfile`,
+  `Brands.CreateProfileAndWait`, `StoreBrandProfileWaitOptions`, and `IsBrandProfileTerminal`,
+  using conditional `If-None-Match` (`HTTP 304 Not Modified`) and server `Retry-After` headers.
+- Refreshed vendored OpenAPI spec (`testdata/openapi.json` -> `3.4.0`).
+
 ## v0.9.1 - 2027-01-01
 
 - `OCR` sets how PDFs are read on `CreateCrawlRequest`, `CreateBatchRequest`,
