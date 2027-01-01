@@ -20,7 +20,11 @@ const (
 	EventMonitorChanged WebhookEventType = "monitor.changed"
 	EventBatchCompleted WebhookEventType = "batch.completed"
 	EventCrawlCompleted WebhookEventType = "crawl.completed"
-	EventSignalsMatched WebhookEventType = "signals.matched"
+	// EventBrandChanged is sent for companies followed with [BrandsService.Subscribe].
+	EventBrandChanged      WebhookEventType = "brand.changed"
+	EventSignalsMatched    WebhookEventType = "signals.matched"
+	EventAISearchChanged   WebhookEventType = "ai_search.changed"
+	EventAISearchCompleted WebhookEventType = "ai_search.completed"
 )
 
 // WebhooksService registers endpoints that receive job and monitor events.

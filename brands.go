@@ -13,17 +13,25 @@ import (
 // BrandInclude is a section a brand lookup can return.
 type BrandInclude string
 
-// Brand sections. A lookup costs the same with or without the KYB audit.
+// Brand sections. A lookup costs the same with or without the KYB audit and
+// the screenshot.
 const (
 	IncludeStyleguide BrandInclude = "styleguide"
 	IncludeKYB        BrandInclude = "kyb"
+	// IncludeScreenshot adds an image of the homepage to BrandAssets.
+	IncludeScreenshot BrandInclude = "screenshot"
+	// IncludeContext adds BrandProfile.Context, a description of the company
+	// written by an AI model from its own pages, for 5 more credits. They are
+	// not charged when the context could not be written.
+	IncludeContext BrandInclude = "context"
 )
 
 // BrandsService looks up brand kits (logos, colors, fonts, styleguide), KYB
-// audits, DESIGN.md files and logo image URLs.
+// audits, company context, DESIGN.md files and logo image URLs, finds companies
+// by name, and follows their changes.
 type BrandsService struct{ c *Client }
 
-// BrandParams tunes Get and DesignMD.
+// BrandParams tunes Get, ByTicker, ByISIN, ByCrypto, DesignMD and ContextMD.
 type BrandParams struct {
 	// Include defaults to styleguide. Add IncludeKYB for the KYB audit.
 	Include []BrandInclude
@@ -33,6 +41,9 @@ type BrandParams struct {
 	MaxAgeSec *int
 	// Refresh reads the site again instead of using a stored profile.
 	Refresh bool
+	// CacheOnly answers from a stored profile or not at all: a domain without
+	// one is a NOT_FOUND [*Error] and costs nothing. See [BrandsService.Prewarm].
+	CacheOnly bool
 	// ZDR skips caching and result retention (Scale and Enterprise plans).
 	ZDR bool
 }
@@ -60,6 +71,9 @@ func (p *BrandParams) query(format string) url.Values {
 	}
 	if p.Refresh {
 		q.Set("refresh", "true")
+	}
+	if p.CacheOnly {
+		q.Set("cache_only", "true")
 	}
 	if p.ZDR {
 		q.Set("zdr", "true")
@@ -90,26 +104,36 @@ func (s *BrandsService) DesignMD(ctx context.Context, domain string, params *Bra
 	return s.c.doText(ctx, http.MethodGet, path, opts)
 }
 
-// BrandLookupRequest looks up a brand by domain, URL or e-mail address.
+// BrandLookupRequest looks up a brand by one of: domain, URL, e-mail address,
+// stock ticker, ISIN or crypto symbol.
 type BrandLookupRequest struct {
 	Domain string `json:"domain,omitempty"`
 	URL    string `json:"url,omitempty"`
 	Email  string `json:"email,omitempty"`
+	// Ticker is a stock ticker, such as "NKE" or "SAP.DE".
+	Ticker string `json:"ticker,omitempty"`
+	ISIN   string `json:"isin,omitempty"`
+	// Crypto is a cryptocurrency symbol, such as "BTC".
+	Crypto string `json:"crypto,omitempty"`
 	// Include defaults to styleguide. Add IncludeKYB for the KYB audit.
 	Include []BrandInclude `json:"include,omitempty"`
-	// Format "design_md" also fills BrandResponse.DesignMD.
+	// Format "design_md" also fills BrandResponse.DesignMD, and "context_md"
+	// fills BrandResponse.ContextMD.
 	Format    string `json:"format,omitempty"`
 	Country   string `json:"country,omitempty"`
 	MaxAgeSec *int   `json:"max_age_sec,omitempty"`
 	Refresh   bool   `json:"refresh,omitempty"`
-	ZDR       bool   `json:"zdr,omitempty"`
+	// CacheOnly answers from a stored profile or with a NOT_FOUND [*Error].
+	CacheOnly bool `json:"cache_only,omitempty"`
+	ZDR       bool `json:"zdr,omitempty"`
 }
 
-// Lookup finds a brand from a domain, a page URL or an e-mail address.
+// Lookup finds a brand from a domain, a page URL, an e-mail address, a stock
+// ticker, an ISIN or a crypto symbol.
 // Accepts [WithIdempotencyKey].
 func (s *BrandsService) Lookup(ctx context.Context, req *BrandLookupRequest, opts ...RequestOption) (*BrandResponse, error) {
-	if req == nil || (req.Domain == "" && req.URL == "" && req.Email == "") {
-		return nil, errors.New("gainflow: BrandLookupRequest needs Domain, URL or Email")
+	if req == nil || req.Domain+req.URL+req.Email+req.Ticker+req.ISIN+req.Crypto == "" {
+		return nil, errors.New("gainflow: BrandLookupRequest needs Domain, URL, Email, Ticker, ISIN or Crypto")
 	}
 	var out BrandResponse
 	if err := s.c.Do(ctx, http.MethodPost, "/v1/brands/lookup", req, &out, opts...); err != nil {
@@ -118,16 +142,20 @@ func (s *BrandsService) Lookup(ctx context.Context, req *BrandLookupRequest, opt
 	return &out, nil
 }
 
-// BrandBatchRequest looks up to 25 domains in one call.
+// BrandBatchRequest looks up to 100 domains in one call.
 type BrandBatchRequest struct {
 	Domains []string       `json:"domains"`
 	Include []BrandInclude `json:"include,omitempty"`
-	// Format "design_md" also fills BrandBatchItem.DesignMD.
+	// Format "design_md" also fills BrandBatchItem.DesignMD, and "context_md"
+	// fills BrandBatchItem.ContextMD.
 	Format    string `json:"format,omitempty"`
 	Country   string `json:"country,omitempty"`
 	MaxAgeSec *int   `json:"max_age_sec,omitempty"`
 	Refresh   bool   `json:"refresh,omitempty"`
-	ZDR       bool   `json:"zdr,omitempty"`
+	// CacheOnly reads stored profiles only; a domain without one fails as an
+	// item and costs nothing.
+	CacheOnly bool `json:"cache_only,omitempty"`
+	ZDR       bool `json:"zdr,omitempty"`
 }
 
 // BrandBatchResponse holds one item per domain, in request order.
@@ -152,8 +180,14 @@ type BrandBatchItem struct {
 	StatusCode int           `json:"status_code"`
 	Data       *BrandProfile `json:"data,omitempty"`
 	// DesignMD is set when the batch asked for Format "design_md".
-	DesignMD string          `json:"design_md,omitempty"`
-	Error    *BrandItemError `json:"error,omitempty"`
+	DesignMD string `json:"design_md,omitempty"`
+	// ContextMD is set when the batch asked for Format "context_md".
+	ContextMD string `json:"context_md,omitempty"`
+	// MissingIncludes lists the sections that could not be made for the domain,
+	// and Warnings says why.
+	MissingIncludes []BrandInclude  `json:"missing_includes,omitempty"`
+	Warnings        []string        `json:"warnings,omitempty"`
+	Error           *BrandItemError `json:"error,omitempty"`
 }
 
 // BrandItemError says why one domain of a batch failed.
@@ -171,7 +205,7 @@ type BrandBatchMeta struct {
 	DurationMS       int    `json:"duration_ms"`
 }
 
-// Batch looks up to 25 domains at once. Accepts [WithIdempotencyKey].
+// Batch looks up to 100 domains at once. Accepts [WithIdempotencyKey].
 func (s *BrandsService) Batch(ctx context.Context, req *BrandBatchRequest, opts ...RequestOption) (*BrandBatchResponse, error) {
 	if req == nil || len(req.Domains) == 0 {
 		return nil, errors.New("gainflow: BrandBatchRequest.Domains is required")
@@ -187,8 +221,10 @@ func (s *BrandsService) Batch(ctx context.Context, req *BrandBatchRequest, opts 
 type BrandResponse struct {
 	Data BrandProfile `json:"data"`
 	// DesignMD is set when the lookup asked for Format "design_md".
-	DesignMD string    `json:"design_md,omitempty"`
-	Meta     BrandMeta `json:"meta"`
+	DesignMD string `json:"design_md,omitempty"`
+	// ContextMD is set when the lookup asked for Format "context_md".
+	ContextMD string    `json:"context_md,omitempty"`
+	Meta      BrandMeta `json:"meta"`
 }
 
 // BrandMeta describes a brand lookup and what it cost.
@@ -210,6 +246,14 @@ type BrandMeta struct {
 	CreditsBreakdown map[string]int `json:"credits_breakdown,omitempty"`
 	CreditsRemaining *int           `json:"credits_remaining,omitempty"`
 	DurationMS       int            `json:"duration_ms"`
+	// ResolvedIdentifier is set when the lookup used a ticker, ISIN or crypto
+	// symbol, and ResolvedTransaction when it used a statement line.
+	ResolvedIdentifier  *BrandResolvedIdentifier  `json:"resolved_identifier,omitempty"`
+	ResolvedTransaction *BrandResolvedTransaction `json:"resolved_transaction,omitempty"`
+	// MissingIncludes lists the sections that could not be made for the site,
+	// and Warnings says why.
+	MissingIncludes []BrandInclude `json:"missing_includes,omitempty"`
+	Warnings        []string       `json:"warnings,omitempty"`
 }
 
 // LogoOptions shapes a logo image URL. Every field is optional.
@@ -223,6 +267,11 @@ type LogoOptions struct {
 	Format string
 	// Fallback is "lettermark" (default) or "404".
 	Fallback string
+	// Retina doubles the pixels for the same Size.
+	Retina bool
+	// Token is a publishable token (gf_pub_...) from your API keys page. It is
+	// safe to show in a browser.
+	Token string
 }
 
 // LogoURL returns the image URL of a domain's logo on the logo CDN set with
@@ -259,5 +308,33 @@ func logoURL(base, domain string, opts *LogoOptions) string {
 	if opts.Fallback != "" {
 		q.Set("fallback", opts.Fallback)
 	}
+	if opts.Retina {
+		q.Set("retina", "true")
+	}
+	if opts.Token != "" {
+		q.Set("token", opts.Token)
+	}
 	return withQuery(u, q)
+}
+
+// ScreenshotURL returns the image URL of a company's homepage on the host set
+// with [WithLogoCDNURL]. See the function [ScreenshotURL].
+func (s *BrandsService) ScreenshotURL(domain, token string) string {
+	return screenshotURL(s.c.logoCDNURL, domain, token)
+}
+
+// ScreenshotURL returns the image URL of a company's homepage on
+// img.gainflow.ai. The image exists once a lookup included IncludeScreenshot.
+// token is a publishable token (gf_pub_...) from your API keys page. It makes
+// no request and costs nothing.
+func ScreenshotURL(domain, token string) string {
+	return screenshotURL(DefaultLogoCDNURL, domain, token)
+}
+
+func screenshotURL(base, domain, token string) string {
+	q := url.Values{}
+	if token != "" {
+		q.Set("token", token)
+	}
+	return withQuery(strings.TrimRight(base, "/")+"/"+pathEscape(domain)+"/screenshot", q)
 }

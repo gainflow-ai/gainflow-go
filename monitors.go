@@ -194,6 +194,8 @@ type Monitor struct {
 	CreatedAt      time.Time  `json:"created_at"`
 	// Proxy is the fetch mode the job was created with.
 	Proxy ProxyMode `json:"proxy,omitempty"`
+	// Summary is the last change, failures and activity of the last 14 days.
+	Summary *MonitorSummary `json:"summary,omitempty"`
 }
 
 // MonitorEvent is one check of a monitor: its first copy, a change, a missing
@@ -252,6 +254,11 @@ type MonitorField struct {
 	NumberBefore *float64 `json:"number_before"`
 	NumberAfter  *float64 `json:"number_after"`
 	Alert        bool     `json:"alert"`
+	// EvidenceBefore and EvidenceAfter quote the page around each value, and
+	// Section is the headings above it, such as "Pricing > Plus".
+	EvidenceBefore string `json:"evidence_before,omitempty"`
+	EvidenceAfter  string `json:"evidence_after,omitempty"`
+	Section        string `json:"section,omitempty"`
 }
 
 // MonitorRun is the answer to Run.
@@ -357,8 +364,8 @@ func (s *MonitorsService) monitor(ctx context.Context, method, path string, body
 }
 
 // List returns the account's monitors.
-func (s *MonitorsService) List(ctx context.Context, params *ListParams, opts ...RequestOption) (*Page[Monitor], error) {
-	var out Page[Monitor]
+func (s *MonitorsService) List(ctx context.Context, params *ListParams, opts ...RequestOption) (*MonitorPage, error) {
+	var out MonitorPage
 	if err := s.c.Do(ctx, http.MethodGet, withQuery("/v1/monitors", listQuery(params)), nil, &out, opts...); err != nil {
 		return nil, err
 	}

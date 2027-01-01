@@ -29,7 +29,7 @@ import (
 )
 
 // Version is the version of this SDK, sent in the User-Agent header.
-const Version = "0.8.3"
+const Version = "0.9.0"
 
 const (
 	// DefaultBaseURL is the Gainflow REST API.
@@ -50,7 +50,8 @@ var ErrMissingAPIKey = errors.New("gainflow: missing API key: pass gainflow.With
 type Client struct {
 	// Ads searches and looks up public ad transparency libraries.
 	Ads *AdsService
-	// Brands looks up brand kits, KYB audits, DESIGN.md files, store profiles and logos.
+	// Brands looks up brand kits, KYB audits, company context, DESIGN.md files,
+	// store profiles and logos, and finds and follows companies.
 	Brands *BrandsService
 	// Crawls follows links from a start URL and reads every page it finds.
 	Crawls *CrawlsService

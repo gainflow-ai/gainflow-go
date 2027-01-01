@@ -104,6 +104,23 @@ if tr := video.Data.Transcript; tr != nil && tr.Status == gainflow.TranscriptSta
 }
 ```
 
+`Extract` with `Grounding` also returns the quote on the page behind each field, at no extra credits:
+
+```go
+page, err := gf.Scrape(ctx, &gainflow.ScrapeRequest{
+	URL:     "https://gainflow.ai/pricing",
+	Extract: &gainflow.ExtractOptions{Prompt: "The monthly price of each plan", Grounding: gainflow.GroundingQuotes},
+})
+if err != nil {
+	log.Fatal(err)
+}
+if g := page.Data.Grounding; g != nil {
+	for _, item := range g.Items {
+		fmt.Println(item.Path, item.Status, item.Quote)
+	}
+}
+```
+
 ```go
 // Read the web
 gf.Scrape(ctx, &gainflow.ScrapeRequest{URL: url, Formats: []gainflow.ScrapeFormat{gainflow.FormatMarkdown}})
@@ -111,13 +128,24 @@ gf.EstimateScrape(ctx, "https://gainflow.ai/pricing", &gainflow.EstimateScrapePa
 gf.EstimateScrapeBulk(ctx, &gainflow.BulkScrapeEstimateRequest{URLs: urls})
 gf.Map(ctx, &gainflow.MapRequest{URL: "https://docs.gainflow.ai", Search: "pricing"})
 gf.Search(ctx, &gainflow.SearchRequest{Query: "web data API", Limit: 5, Freshness: "week"})
+gf.Countries(ctx) // countries pages can be read from directly, costs nothing
 
 // Brands and KYB
 gf.Brands.Get(ctx, "stripe.com", &gainflow.BrandParams{Include: []gainflow.BrandInclude{gainflow.IncludeStyleguide, gainflow.IncludeKYB}})
 gf.Brands.Lookup(ctx, &gainflow.BrandLookupRequest{Email: "jane@linear.app"})
 gf.Brands.Batch(ctx, &gainflow.BrandBatchRequest{Domains: []string{"stripe.com", "linear.app"}})
-gf.Brands.DesignMD(ctx, "linear.app", nil) // DESIGN.md as a string
+gf.Brands.DesignMD(ctx, "linear.app", nil)  // DESIGN.md as a string
+gf.Brands.ContextMD(ctx, "linear.app", nil) // what the company does, as Markdown for a prompt
+gf.Brands.ByTicker(ctx, "NKE", nil)         // also ByISIN and ByCrypto
+gf.Brands.FromTransaction(ctx, &gainflow.BrandTransactionRequest{Descriptor: "STARBUCKS 1523 OMAHA NE", Country: "US"})
+gf.Brands.Search(ctx, "gainfl", &gainflow.BrandSearchParams{Limit: 5}) // autocomplete, costs nothing
+gf.Brands.Prewarm(ctx, &gainflow.BrandPrewarmRequest{Domains: []string{"stripe.com", "linear.app"}}) // costs nothing
+gf.Brands.Get(ctx, "linear.app", &gainflow.BrandParams{CacheOnly: true})
+gf.Brands.Subscribe(ctx, &gainflow.BrandSubscriptionRequest{Domain: "linear.app", WebhookID: webhookID}) // EventBrandChanged
+gf.Brands.ListSubscriptions(ctx, nil)
+gf.Brands.Unsubscribe(ctx, subscriptionID)
 gainflow.LogoURL("stripe.com", &gainflow.LogoOptions{Size: 128, Format: "png"})
+gainflow.ScreenshotURL("linear.app", "gf_pub_...") // homepage image, after a lookup with IncludeScreenshot
 gf.Brands.CreateProfile(ctx, &gainflow.CreateStoreBrandProfileRequest{StoreURL: "https://gainflow.ai", Pages: []gainflow.StoreBrandProfilePageInput{{URL: "https://gainflow.ai/", Label: "homepage"}, {URL: "https://gainflow.ai/pricing", Label: "pricing"}}})
 gf.Brands.ListProfiles(ctx, nil)
 gf.Brands.GetProfile(ctx, profileID, nil)
@@ -189,7 +217,7 @@ fmt.Println(brand.Data.Name, brand.Data.Colors[0].Hex)
 fmt.Println(brand.Data.KYB.MCC.Code, brand.Data.KYB.MCC.RiskTier, brand.Data.KYB.NAICS2022.Code)
 ```
 
-A lookup costs 5 credits with the KYB audit included, and a lookup whose site cannot be read costs nothing. `LogoURL` builds an image URL on `img.gainflow.ai` without a request or an API key.
+A lookup costs 5 credits with the KYB audit included, and a lookup whose site cannot be read costs nothing. `IncludeContext` adds a description of the company from its own pages (audience, products with stated prices, tone of voice, named competitors) for 5 more credits. `LogoURL` builds an image URL on `img.gainflow.ai` without a request or an API key.
 
 [Preview a company logo](https://gainflow.ai/tools/logo-api) before adding it to your app. The [logo guide](https://docs.gainflow.ai/guides/company-logo-api) covers publishable tokens and attribution. If you have a full URL, see the [brand lookup request and response](https://docs.gainflow.ai/api-reference/brands/look-up-a-brand).
 

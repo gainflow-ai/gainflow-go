@@ -20,6 +20,9 @@ type BrandProfile struct {
 	Company        *BrandCompany     `json:"company,omitempty"`
 	SocialLinks    map[string]string `json:"social_links"`
 	Contact        BrandContact      `json:"contact"`
+	// Context and ContextMarkdown are set when the lookup included IncludeContext.
+	Context         *BrandContext `json:"context,omitempty"`
+	ContextMarkdown string        `json:"context_markdown,omitempty"`
 	// KYB is set when the lookup included IncludeKYB.
 	KYB *KYBAudit `json:"kyb,omitempty"`
 	// ResolutionStatus says how far the brand's own site confirms the
@@ -38,6 +41,9 @@ type BrandProvenance struct {
 	LogoSource         string   `json:"logo_source,omitempty"`
 	PrimaryColorSource string   `json:"primary_color_source,omitempty"`
 	RegistrySources    []string `json:"registry_sources,omitempty"`
+	// ButtonOnContrastingSurface is true when a light main button was checked
+	// against the darker area around it.
+	ButtonOnContrastingSurface bool `json:"button_on_contrasting_surface,omitempty"`
 }
 
 // BrandLogo is a logo, icon or social image found on the site.
@@ -49,6 +55,10 @@ type BrandLogo struct {
 	// Mode is the background the logo is made for: "light", "dark" or
 	// "has_opaque_background" when it carries its own.
 	Mode string `json:"mode,omitempty"`
+	// Format is "svg", "png", "webp", "jpeg", "ico", "gif" or "avif".
+	Format string `json:"format,omitempty"`
+	Width  *int   `json:"width,omitempty"`
+	Height *int   `json:"height,omitempty"`
 }
 
 // BrandAssets are ready-to-use image URLs for the brand.
@@ -58,6 +68,15 @@ type BrandAssets struct {
 	IconURL       string `json:"icon_url"`
 	BannerURL     string `json:"banner_url"`
 	LettermarkSVG string `json:"lettermark_svg"`
+	// SymbolURL and SymbolSVG are the mark without the wordmark. SymbolDarkSVG
+	// is set when dark backgrounds need another version.
+	SymbolURL     string `json:"symbol_url,omitempty"`
+	SymbolSVG     string `json:"symbol_svg,omitempty"`
+	SymbolDarkSVG string `json:"symbol_dark_svg,omitempty"`
+	// ScreenshotURL is the homepage as an image, set when the lookup included
+	// IncludeScreenshot. With ZDR the image comes in ScreenshotDataURL instead.
+	ScreenshotURL     string `json:"screenshot_url,omitempty"`
+	ScreenshotDataURL string `json:"screenshot_data_url,omitempty"`
 }
 
 // BrandColor is a brand color in three notations.
@@ -74,6 +93,15 @@ type BrandFont struct {
 	Family string `json:"family"`
 	// Source is "google_fonts" or "css".
 	Source string `json:"source,omitempty"`
+	// Role is the font's main use: "heading", "body", "button", "nav" or
+	// "code". Roles lists every use seen on the page.
+	Role    string   `json:"role,omitempty"`
+	Roles   []string `json:"roles,omitempty"`
+	Weights []int    `json:"weights,omitempty"`
+	// Origin is "google", "adobe", "system" or "custom".
+	Origin    string   `json:"origin,omitempty"`
+	Fallbacks []string `json:"fallbacks,omitempty"`
+	FontFiles []string `json:"font_files,omitempty"`
 }
 
 // BrandStyleguide is how the site looks: theme, colors by role, fonts, shapes.
@@ -85,6 +113,18 @@ type BrandStyleguide struct {
 	BorderRadius       string            `json:"border_radius"`
 	// ButtonShape is "pill", "rounded" or "sharp".
 	ButtonShape string `json:"button_shape"`
+	// The fields below are measured on the rendered page and are empty when it
+	// could not be measured.
+	TypographyScale []BrandTypeStyle `json:"typography_scale,omitempty"`
+	Spacing         *BrandSpacing    `json:"spacing,omitempty"`
+	Shadows         []BrandShadow    `json:"shadows,omitempty"`
+	Radii           []BrandRadius    `json:"radii,omitempty"`
+	Buttons         []BrandButton    `json:"buttons,omitempty"`
+	Cards           []BrandCard      `json:"cards,omitempty"`
+	Inputs          []BrandInput     `json:"inputs,omitempty"`
+	Badges          []BrandBadge     `json:"badges,omitempty"`
+	Palette         *BrandPalette    `json:"palette,omitempty"`
+	Layout          *BrandLayout     `json:"layout,omitempty"`
 }
 
 // BrandColorsByRole maps UI roles to hex colors.
@@ -103,6 +143,8 @@ type BrandCompany struct {
 	FoundedYear *int   `json:"founded_year"`
 	City        string `json:"city"`
 	Country     string `json:"country"`
+	Industry    string `json:"industry,omitempty"`
+	Employees   *int   `json:"employees,omitempty"`
 }
 
 // BrandContact lists public e-mail addresses and phone numbers.

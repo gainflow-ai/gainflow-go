@@ -95,6 +95,9 @@ type CreditsBreakdown struct {
 	OCR       int `json:"ocr,omitempty"`
 	PDFPages  int `json:"pdf_pages,omitempty"`
 	RuleJudge int `json:"rule_judge,omitempty"`
+	// Context is the AI brand context of a brand lookup.
+	Context int `json:"context,omitempty"`
+	KYB     int `json:"kyb,omitempty"`
 }
 
 // JobStatus is the state of a crawl or batch.

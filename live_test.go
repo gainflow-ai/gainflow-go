@@ -77,6 +77,18 @@ func TestLive(t *testing.T) {
 		t.Logf("search: %d results, top %q (%s), %d credits", len(res.Data.Results), top.Title, top.Domain, res.Meta.CreditsUsed)
 	})
 
+	t.Run("countries and brand search", func(t *testing.T) {
+		countries, err := gf.Countries(ctx)
+		if err != nil || len(countries.NativeCountries) == 0 {
+			t.Fatalf("countries %+v %v", countries, err)
+		}
+		res, err := gf.Brands.Search(ctx, "gainfl", &BrandSearchParams{Limit: 3})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Logf("countries: %v; brand search: %d results, %d credits", countries.NativeCountries, len(res.Data.Results), res.Meta.CreditsUsed)
+	})
+
 	t.Run("brand", func(t *testing.T) {
 		brand, err := gf.Brands.Get(ctx, "stripe.com", &BrandParams{Include: []BrandInclude{IncludeStyleguide, IncludeKYB}})
 		if err != nil {

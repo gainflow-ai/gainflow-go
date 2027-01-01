@@ -4,6 +4,34 @@ All notable changes to this module are listed here. The module follows
 [Semantic Versioning](https://semver.org); until 1.0 a minor version may change
 the API.
 
+## v0.9.0 - 2027-01-01
+
+- Brands by other identifiers: `Brands.ByTicker`, `Brands.ByISIN` and `Brands.ByCrypto`,
+  `Ticker`, `ISIN` and `Crypto` on `BrandLookupRequest`, and `BrandMeta.ResolvedIdentifier`.
+- `Brands.FromTransaction` finds the merchant in a card or bank statement line.
+- `Brands.Search` finds companies by name for an autocomplete field.
+- AI company context: `IncludeContext`, `BrandProfile.Context`, `Brands.ContextMD` and
+  `Format: "context_md"`. It costs 5 credits on top of a lookup.
+- Homepage screenshots: `IncludeScreenshot`, `BrandAssets.ScreenshotURL` and `ScreenshotURL`.
+- `Brands.Prewarm` and `CacheOnly` read many brands at once without waiting for each site.
+- `Brands.Subscribe`, `Brands.ListSubscriptions` and `Brands.Unsubscribe` follow a company;
+  changes arrive as `EventBrandChanged`.
+- The measured styleguide: type scale, spacing, shadows, radii, buttons, cards, inputs,
+  badges, palette with contrast, and page layout. Fonts have roles, weights and files, logos
+  have a format and size, and assets have the symbol without the wordmark.
+- `ExtractOptions.Grounding` returns the page quote behind each extracted field in
+  `ScrapeData.Grounding`.
+- `ScrapeMeta` says when a page was read from another country than the one asked for, and how
+  many pages of a PDF were read.
+- Monitors: `Monitor.Summary` with the last change and 14 days of activity, and the quote and
+  section behind each observed value.
+- `Client.Countries` lists the countries pages can be read from directly.
+- `LogoOptions.Token` and `LogoOptions.Retina`, `CodeFreeStealthLimit`, `CodeZDRIncompatible`,
+  and the events `EventAISearchChanged` and `EventAISearchCompleted`.
+- Changed: `Monitors.List` returns `*MonitorPage` instead of `*Page[Monitor]`. `Data`, `HasMore`
+  and `NextCursor` work as before; only code that names the old type has to change.
+- Refreshed vendored OpenAPI spec (`testdata/openapi.json`).
+
 ## v0.8.3 - 2027-01-01
 
 - Corrects the brand lookup price in the README: 5 credits with the KYB audit included.

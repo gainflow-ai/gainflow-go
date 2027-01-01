@@ -12,8 +12,11 @@ import (
 // Stable error codes from the API's problem details. Compare them with
 // [*Error].Code or [IsCode].
 const (
-	CodeUnauthorized       = "UNAUTHORIZED"
-	CodeForbidden          = "FORBIDDEN"
+	CodeUnauthorized = "UNAUTHORIZED"
+	CodeForbidden    = "FORBIDDEN"
+	// CodeFreeStealthLimit means a free account used this month's reads with
+	// the full browser.
+	CodeFreeStealthLimit   = "FREE_STEALTH_LIMIT_REACHED"
 	CodeSiteNotSupported   = "SITE_NOT_SUPPORTED"
 	CodeInsufficientCredit = "INSUFFICIENT_CREDITS"
 	CodeRateLimited        = "RATE_LIMITED"
@@ -24,8 +27,11 @@ const (
 	CodeResultExpired      = "RESULT_EXPIRED"
 	CodeResultUnavailable  = "RESULT_UNAVAILABLE"
 	CodeServiceUnavailable = "SERVICE_UNAVAILABLE"
-	CodeUpstreamFailed     = "UPSTREAM_FAILED"
-	CodeInternalError      = "INTERNAL_ERROR"
+	// CodeZDRIncompatible means the call stores its result, which zero data
+	// retention does not allow.
+	CodeZDRIncompatible = "ZDR_INCOMPATIBLE_WITH_PERSISTENT_ARCHIVE"
+	CodeUpstreamFailed  = "UPSTREAM_FAILED"
+	CodeInternalError   = "INTERNAL_ERROR"
 )
 
 // Error is a non-2xx answer from the API (RFC 9457 problem details). Every

@@ -61,6 +61,9 @@ type ScrapeRequest struct {
 type ExtractOptions struct {
 	Prompt string `json:"prompt,omitempty"`
 	Schema any    `json:"schema,omitempty"`
+	// Grounding set to GroundingQuotes also returns the page quote behind each
+	// field in ScrapeData.Grounding. It costs nothing extra.
+	Grounding GroundingMode `json:"grounding,omitempty"`
 }
 
 // ScrapeAction is a browser step run before the page is read.
@@ -106,6 +109,8 @@ type ScrapeData struct {
 	Transcript *TranscriptPayload `json:"transcript,omitempty"`
 	// Extracted holds the fields asked for in ScrapeRequest.Extract.
 	Extracted json.RawMessage `json:"extracted,omitempty"`
+	// Grounding is set when ExtractOptions.Grounding asked for quotes.
+	Grounding *ScrapeGrounding `json:"grounding,omitempty"`
 	// ChangeTracking is set when the request asked for it.
 	ChangeTracking *ChangeTracking `json:"change_tracking,omitempty"`
 }
@@ -133,6 +138,16 @@ type ScrapeMeta struct {
 	CreditsRemaining     *int              `json:"credits_remaining,omitempty"`
 	DurationMS           int               `json:"duration_ms"`
 	Warnings             []string          `json:"warnings,omitempty"`
+	// RequestedCountry is set when the page was read from another country
+	// (Country) than the one asked for; CountryMismatch is true then.
+	RequestedCountry  string `json:"requested_country,omitempty"`
+	CountryMismatch   bool   `json:"country_mismatch,omitempty"`
+	CountryRequestURL string `json:"country_request_url,omitempty"`
+	// PDFPagesTotal and PDFPagesExtracted are set on PDF reads. PDFMissingPages
+	// lists the pages (from 1) that could not be read.
+	PDFPagesTotal     *int  `json:"pdf_pages_total,omitempty"`
+	PDFPagesExtracted *int  `json:"pdf_pages_extracted,omitempty"`
+	PDFMissingPages   []int `json:"pdf_missing_pages,omitempty"`
 }
 
 // Scrape reads one page or PDF as it is now. Accepts [WithIdempotencyKey].

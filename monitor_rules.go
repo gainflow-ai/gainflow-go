@@ -96,6 +96,10 @@ type MonitorObservedValue struct {
 	Currency     *string          `json:"currency,omitempty"`
 	URL          string           `json:"url,omitempty"`
 	Date         string           `json:"date,omitempty"`
+	// Evidence is the quote that shows the value on the page, and Section the
+	// headings above it, such as "Pricing > Plus".
+	Evidence string `json:"evidence,omitempty"`
+	Section  string `json:"section,omitempty"`
 }
 
 // MonitorObserved is the latest observed snapshot of what a monitor is tracking.

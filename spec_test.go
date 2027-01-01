@@ -27,6 +27,9 @@ var specTypes = []struct {
 	{ScrapeAction{}, "ScrapeAction"},
 	{ScrapeData{}, "ScrapeResponse/properties/data"},
 	{ScrapeFile{}, "ScrapeFile"},
+	{ScrapeGrounding{}, "ScrapeGroundingResult"},
+	{GroundingItem{}, "ScrapeGroundingItem"},
+	{GroundingChecks{}, "ScrapeGroundingItemChecks"},
 	{TranscriptOption{}, "TranscriptOption"},
 	{TranscriptMetadata{}, "TranscriptMetadata"},
 	{TranscriptPayload{}, "TranscriptPayload"},
@@ -53,6 +56,11 @@ var specTypes = []struct {
 	{BrandLookupRequest{}, "BrandLookupRequest"},
 	{BrandResponse{}, "BrandLookupResponse"},
 	{BrandMeta{}, "BrandLookupResponse/properties/meta"},
+	{BrandResolvedIdentifier{}, "BrandLookupResponse/properties/meta/properties/resolved_identifier"},
+	{BrandResolvedTransaction{}, "BrandLookupResponse/properties/meta/properties/resolved_transaction"},
+	{BrandContext{}, "BrandAiContext"},
+	{BrandContextProduct{}, "BrandAiContext/properties/products/items"},
+	{BrandContextCompetitor{}, "BrandAiContext/properties/competitors/items"},
 	{BrandProfile{}, "BrandProfile"},
 	{BrandLogo{}, "BrandProfile/properties/logos/items"},
 	{BrandProvenance{}, "BrandProfile/properties/provenance"},
@@ -62,6 +70,26 @@ var specTypes = []struct {
 	{BrandAssets{}, "BrandAssets"},
 	{BrandStyleguide{}, "BrandStyleguide"},
 	{BrandColorsByRole{}, "BrandStyleguide/properties/colors_by_role"},
+	{BrandTypeStyle{}, "BrandStyleguide/properties/typography_scale/items"},
+	{BrandSpacing{}, "BrandStyleguide/properties/spacing"},
+	{BrandShadow{}, "BrandStyleguide/properties/shadows/items"},
+	{BrandRadius{}, "BrandStyleguide/properties/radii/items"},
+	{BrandButton{}, "BrandStyleguide/properties/buttons/items"},
+	{BrandButtonHover{}, "BrandStyleguide/properties/buttons/items/properties/hover"},
+	{BrandCard{}, "BrandStyleguide/properties/cards/items"},
+	{BrandInput{}, "BrandStyleguide/properties/inputs/items"},
+	{BrandBadge{}, "BrandStyleguide/properties/badges/items"},
+	{BrandPalette{}, "BrandStyleguide/properties/palette"},
+	{BrandColorUsage{}, "BrandStyleguide/properties/palette/properties/usage/items"},
+	{BrandContrastPair{}, "BrandStyleguide/properties/palette/properties/contrast_pairs/items"},
+	{BrandGradient{}, "BrandStyleguide/properties/palette/properties/gradients/items"},
+	{BrandThemeTokens{}, "BrandStyleguide/properties/palette/properties/theme_tokens"},
+	{BrandThemeColors{}, "BrandStyleguide/properties/palette/properties/theme_tokens/properties/light"},
+	{BrandThemeColors{}, "BrandStyleguide/properties/palette/properties/theme_tokens/properties/dark"},
+	{BrandLayout{}, "BrandStyleguide/properties/layout"},
+	{BrandNavLayout{}, "BrandStyleguide/properties/layout/properties/nav"},
+	{BrandHeroLayout{}, "BrandStyleguide/properties/layout/properties/hero"},
+	{BrandSectionLayout{}, "BrandStyleguide/properties/layout/properties/sections/items"},
 	{BrandCompany{}, "BrandCompanyInfo"},
 	{KYBAudit{}, "BrandKybAudit"},
 	{KYBCode{}, "BrandKybCodeTitle"},
@@ -84,6 +112,27 @@ var specTypes = []struct {
 	{BrandBatchItem{}, "BrandBatchResponse/properties/data/properties/items/items"},
 	{BrandItemError{}, "BrandBatchResponse/properties/data/properties/items/items/properties/error"},
 	{BrandBatchMeta{}, "BrandBatchResponse/properties/meta"},
+	{BrandTransactionRequest{}, "BrandTransactionRequest"},
+	{BrandPrewarmRequest{}, "BrandPrewarmRequest"},
+	{BrandPrewarmResponse{}, "BrandPrewarmResponse"},
+	{BrandPrewarmData{}, "BrandPrewarmResponse/properties/data"},
+	{BrandPrewarmItem{}, "BrandPrewarmResponse/properties/data/properties/items/items"},
+	{BrandPrewarmMeta{}, "BrandPrewarmResponse/properties/meta"},
+	{BrandSearchResponse{}, "BrandSearchResponse"},
+	{BrandSearchData{}, "BrandSearchResponse/properties/data"},
+	{BrandSearchItem{}, "BrandSearchItem"},
+	{BrandSearchMeta{}, "BrandSearchResponse/properties/meta"},
+	{BrandSubscription{}, "BrandSubscription"},
+	{BrandSubscriptionRequest{}, "BrandSubscriptionCreateRequest"},
+	{BrandSubscriptionResponse{}, "BrandSubscriptionResponse"},
+	{BrandSubscriptionMeta{}, "BrandSubscriptionResponse/properties/meta"},
+	{BrandSubscriptionList{}, "BrandSubscriptionListResponse"},
+	{BrandSubscriptionListData{}, "BrandSubscriptionListResponse/properties/data"},
+	{BrandSubscriptionListMeta{}, "BrandSubscriptionListResponse/properties/meta"},
+	{BrandSubscriptionCanceled{}, "BrandSubscriptionDeleteResponse"},
+	{BrandSubscriptionCanceledData{}, "BrandSubscriptionDeleteResponse/properties/data"},
+	{BrandSubscriptionListMeta{}, "BrandSubscriptionDeleteResponse/properties/meta"},
+	{Countries{}, "CountriesResponse"},
 	{CreateCrawlRequest{}, "CreateCrawlRequest"},
 	{JobWebhook{}, "CreateCrawlRequest/properties/webhook"},
 	{CrawlSummary{}, "CrawlSummary"},
@@ -113,7 +162,13 @@ var specTypes = []struct {
 	{MonitorEvent{}, "MonitorEvent"},
 	{MonitorField{}, "MonitorField"},
 	{MonitorBatchEvents{}, "MonitorBatchEventsResponse"},
-	{Page[Monitor]{}, "MonitorPage"},
+	{MonitorPage{}, "MonitorPage"},
+	{MonitorSummary{}, "MonitorSummary"},
+	{MonitorLastChange{}, "MonitorSummaryLastChange"},
+	{MonitorUpdatedLine{}, "MonitorSummaryUpdatedLine"},
+	{MonitorFailing{}, "MonitorSummaryFailing"},
+	{MonitorActivity{}, "MonitorSummaryActivity"},
+	{MonitorSummaryWindow{}, "MonitorSummaryWindow"},
 	{Page[MonitorEvent]{}, "MonitorEventPage"},
 	{MonitorTestAlert{}, "MonitorTestAlertResponse"},
 	{AccountBalance{}, "AccountBalance"},
@@ -209,6 +264,17 @@ var specOperations = map[string]string{
 	"estimateScrapeBulk":            "Client.EstimateScrapeBulk",
 	"getBrandByDomain":              "BrandsService.Get, BrandsService.DesignMD",
 	"getBrandLogo":                  "", // an image; LogoURL builds its URL
+	"getBrandScreenshot":            "", // an image; ScreenshotURL builds its URL
+	"searchBrands":                  "BrandsService.Search",
+	"getBrandByTicker":              "BrandsService.ByTicker",
+	"getBrandByIsin":                "BrandsService.ByISIN",
+	"getBrandByCrypto":              "BrandsService.ByCrypto",
+	"lookupBrandFromTransaction":    "BrandsService.FromTransaction",
+	"prewarmBrands":                 "BrandsService.Prewarm",
+	"createBrandSubscription":       "BrandsService.Subscribe",
+	"listBrandSubscriptions":        "BrandsService.ListSubscriptions",
+	"deleteBrandSubscription":       "BrandsService.Unsubscribe",
+	"listCountries":                 "Client.Countries",
 	"lookupBrand":                   "BrandsService.Lookup",
 	"batchLookupBrands":             "BrandsService.Batch",
 	"createStoreBrandProfile":       "BrandsService.CreateProfile",
@@ -435,6 +501,31 @@ func TestTypesMatchOpenAPI(t *testing.T) {
 		}
 		if want := doc.lookup(t, "MonitorValueKind").Enum; !reflect.DeepEqual(got, want) {
 			t.Errorf("MonitorValueKind constants are %v, the spec has %v", got, want)
+		}
+	})
+	t.Run("webhook events", func(t *testing.T) {
+		got := []any{
+			string(EventMonitorChanged), string(EventBatchCompleted), string(EventCrawlCompleted),
+			string(EventBrandChanged), string(EventSignalsMatched), string(EventAISearchChanged), string(EventAISearchCompleted),
+		}
+		if want := doc.lookup(t, "WebhookEventType").Enum; !reflect.DeepEqual(got, want) {
+			t.Errorf("WebhookEventType constants are %v, the spec has %v", got, want)
+		}
+	})
+	t.Run("error codes", func(t *testing.T) {
+		got := []any{
+			CodeUnauthorized, CodeForbidden, CodeFreeStealthLimit, CodeSiteNotSupported, CodeInsufficientCredit,
+			CodeRateLimited, CodeValidationError, CodeNotFound, CodeConflict, CodeResultZDR, CodeResultExpired,
+			CodeResultUnavailable, CodeServiceUnavailable, CodeZDRIncompatible, CodeUpstreamFailed, CodeInternalError,
+		}
+		if want := doc.lookup(t, "ProblemDetails/properties/code").Enum; !reflect.DeepEqual(got, want) {
+			t.Errorf("error codes are %v, the spec has %v", got, want)
+		}
+	})
+	t.Run("brand includes", func(t *testing.T) {
+		got := []any{string(IncludeStyleguide), string(IncludeKYB), string(IncludeScreenshot), string(IncludeContext)}
+		if want := doc.lookup(t, "BrandLookupRequest/properties/include/items").Enum; !reflect.DeepEqual(got, want) {
+			t.Errorf("BrandInclude constants are %v, the spec has %v", got, want)
 		}
 	})
 	for _, st := range specTypes {

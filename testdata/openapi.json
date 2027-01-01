@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Gainflow API",
-    "version": "3.1.0",
+    "version": "3.3.0",
     "description": "Live web data delivered to builders and AI agents. All public REST endpoints use snake_case JSON, RFC 9457 application/problem+json errors, opaque cursor pagination, and IETF RateLimit headers. Scrape defaults to a 24-hour demand-driven cache (max_age_sec: 86400), search to 15 minutes (900), and brand lookup to 90 days (7776000; 86400 with kyb; up to 180 days / 15552000; pass max_age_sec: 0 or refresh: true for a fresh live fetch). Hosted Logo CDN: https://img.gainflow.ai/{domain}. Remote MCP server endpoint: https://mcp.gainflow.ai/mcp (OAuth 2.1 via WorkOS AuthKit or Bearer gf_live_*).\n"
   },
   "servers": [
@@ -254,7 +254,7 @@
         ],
         "operationId": "scrapeUrl",
         "summary": "Scrape a page",
-        "description": "Turn a URL into clean Markdown, HTML, links, a screenshot or JSON. Reads static pages, JavaScript apps and PDFs. Supports a daily keyless trial per IP for testing (cached standard lightweight routing only, timeout_ms up to 20000 ms, max_tokens up to 24000; tighter isolated sandbox caps apply to cloud/VPN networks; no zdr, render_js, wait_for_selector, actions, screenshot, change_tracking, headers, extract, or paid OCR modes).",
+        "description": "Turn a URL into clean Markdown, HTML, links, a screenshot or JSON. Reads static pages, JavaScript apps and PDFs. Supports a daily keyless trial per IP for testing (cached standard lightweight routing only, timeout_ms up to 20000 ms, max_tokens up to 24000, higher values are lowered to these caps; tighter isolated sandbox caps apply to cloud/VPN networks; no zdr, render_js, wait_for_selector, actions, screenshot, change_tracking, headers, extract, or paid OCR modes). Answers given without an API key carry a `trial` object.",
         "security": [
           {
             "bearerAuth": []
@@ -461,7 +461,7 @@
         ],
         "operationId": "searchWeb",
         "summary": "Search the web",
-        "description": "Search the live web with domain and freshness filters, plus optional inline Markdown scraping of top results. Cached 15 minutes by default (2 credits live or cached + 1 credit per scraped page). Supports a daily keyless trial per IP for testing (cached responses, limit up to 5 results, max_snippet_chars up to 2000; tighter isolated sandbox caps apply to cloud/VPN networks; no from/to date filters, zdr, or inline scrape_options).",
+        "description": "Search the live web with domain and freshness filters, plus optional inline Markdown scraping of top results. Cached 15 minutes by default (2 credits live or cached + 1 credit per scraped page). Supports a daily keyless trial per IP for testing (cached responses, limit up to 5 results, max_snippet_chars up to 2000, higher values are lowered to these caps; tighter isolated sandbox caps apply to cloud/VPN networks; no from/to date filters, zdr, or inline scrape_options). Answers given without an API key carry a `trial` object.",
         "security": [
           {
             "bearerAuth": []
@@ -933,6 +933,710 @@
         }
       }
     },
+    "/v1/brands/search": {
+      "get": {
+        "tags": [
+          "Brands"
+        ],
+        "operationId": "searchBrands",
+        "summary": "Search companies by name (autocomplete)",
+        "description": "Autocomplete companies by name, partial prefix or typo (for example `nik` -> Nike or `brandfech` -> Brandfetch), returning canonical domains and hosted 64px icon URLs (`img.gainflow.ai`). Browser-safe with a publishable token (`?token=gf_pub_...`, CORS `*`) or server-side with `Authorization: Bearer`. Costs 0 credits, with generous monthly request limits (500,000/month on Free, 1M on Starter, 5M on Growth, 25M on Scale) and short-window burst protection (60 req/10s per IP for publishable tokens; 100 to 1,000 req/10s per account by plan). Returns an empty array when nothing matches.",
+        "security": [
+          {},
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "description": "Company name, partial prefix, typo or domain (1 to 80 characters).",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "example": "nik"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Maximum number of matches to return (1 to 20, default 10).",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 20,
+              "default": 10
+            }
+          },
+          {
+            "name": "token",
+            "in": "query",
+            "required": false,
+            "description": "Browser-safe publishable token (`gf_pub_...`) from your API keys page. Use either `?token=...` (client-side) or `Authorization: Bearer` (server-side).",
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ranked company matches (or empty list when nothing matches).",
+            "headers": {
+              "X-Gainflow-Cache": {
+                "description": "HIT when served from cache, MISS on index/discovery lookup.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "HIT",
+                    "MISS"
+                  ]
+                }
+              },
+              "X-Gainflow-Search-Limit": {
+                "description": "Monthly brand search quota for the authenticated plan.",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-Gainflow-Search-Remaining": {
+                "description": "Remaining monthly brand search requests.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrandSearchResponse"
+                },
+                "example": {
+                  "data": {
+                    "query": "nik",
+                    "results": [
+                      {
+                        "name": "Nike",
+                        "domain": "nike.com",
+                        "icon": "https://img.gainflow.ai/nike.com?type=icon&size=64"
+                      }
+                    ]
+                  },
+                  "meta": {
+                    "request_id": "550e8400-e29b-41d4-a716-446655440000",
+                    "cached": true,
+                    "credits_used": 0,
+                    "duration_ms": 4
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestProblem"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedProblem"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenProblem"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimitedProblem"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailableProblem"
+          }
+        }
+      }
+    },
+    "/v1/brands/ticker/{identifier}": {
+      "get": {
+        "tags": [
+          "Brands"
+        ],
+        "operationId": "getBrandByTicker",
+        "summary": "Get brand by stock ticker symbol",
+        "description": "Resolve a public equity ticker symbol (for example `NKE`, `AAPL`, `SAP.DE`, `NET.L`) to its verified company domain via public SEC EDGAR and Wikidata exchange records, then return the full brand profile (5 credits base when found; +5 with `include=context` or `format=context_md`). Ambiguous or unknown symbols return `404` (`NOT_FOUND`) at 0 credits.",
+        "parameters": [
+          {
+            "name": "identifier",
+            "in": "path",
+            "required": true,
+            "description": "Stock ticker symbol with optional exchange suffix (for example `NKE`, `BRK.B`, `SAP.DE`).",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 16
+            }
+          },
+          {
+            "name": "include",
+            "in": "query",
+            "required": false,
+            "description": "Comma-separated sections (`styleguide`, `kyb`, `screenshot`, `context`). Defaults to `styleguide`.",
+            "schema": {
+              "type": "string",
+              "default": "styleguide"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "json",
+                "design_md",
+                "context_md"
+              ],
+              "default": "json"
+            }
+          },
+          {
+            "name": "country",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Z]{2}$"
+            }
+          },
+          {
+            "name": "max_age_sec",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 15552000
+            }
+          },
+          {
+            "name": "refresh",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "cache_only",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "zdr",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Extracted brand profile for the resolved ticker symbol",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/XRequestId"
+              },
+              "X-Credits-Remaining": {
+                "$ref": "#/components/headers/XCreditsRemaining"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrandLookupResponse"
+                },
+                "example": {
+                  "data": {
+                    "domain": "nike.com",
+                    "url": "https://www.nike.com/",
+                    "name": "Nike",
+                    "description": "Just Do It. Athletic footwear, apparel and equipment.",
+                    "language": "en",
+                    "logos": [
+                      {
+                        "url": "https://img.gainflow.ai/nike.com",
+                        "type": "logo"
+                      }
+                    ],
+                    "colors": [
+                      {
+                        "hex": "#111111",
+                        "role": "primary"
+                      }
+                    ],
+                    "fonts": [
+                      {
+                        "family": "Helvetica Neue",
+                        "source": "css"
+                      }
+                    ],
+                    "social_links": {},
+                    "contact": {
+                      "emails": [],
+                      "phones": []
+                    }
+                  },
+                  "meta": {
+                    "request_id": "req_019a0000000070008000000000000010",
+                    "status_code": 200,
+                    "outcome": "ok",
+                    "fetched_at": "2026-12-31T12:00:00Z",
+                    "cached": true,
+                    "cache_layer": "redis",
+                    "country": "US",
+                    "credits_used": 5,
+                    "credits_remaining": 4995,
+                    "duration_ms": 145,
+                    "resolved_identifier": {
+                      "type": "ticker",
+                      "value": "NKE",
+                      "domain": "nike.com",
+                      "source": "sec_edgar_wikidata_cik"
+                    }
+                  }
+                }
+              },
+              "text/markdown": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestProblem"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedProblem"
+          },
+          "402": {
+            "$ref": "#/components/responses/PaymentRequiredProblem"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenProblem"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundProblem"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableProblem"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimitedProblem"
+          },
+          "502": {
+            "$ref": "#/components/responses/UpstreamFailedProblem"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailableProblem"
+          }
+        }
+      }
+    },
+    "/v1/brands/isin/{identifier}": {
+      "get": {
+        "tags": [
+          "Brands"
+        ],
+        "operationId": "getBrandByIsin",
+        "summary": "Get brand by ISO 6166 ISIN",
+        "description": "Validate a 12-character ISO 6166 ISIN (including check digit), resolve it to a verified issuer domain via Wikidata and GLEIF LEI records, and return the full brand profile (5 credits base when found; +5 with `include=context` or `format=context_md`). Invalid check digits return `400`; unknown or ambiguous ISINs return `404` at 0 credits.",
+        "parameters": [
+          {
+            "name": "identifier",
+            "in": "path",
+            "required": true,
+            "description": "12-character ISO 6166 ISIN (for example `US6541061031`).",
+            "schema": {
+              "type": "string",
+              "minLength": 12,
+              "maxLength": 12
+            }
+          },
+          {
+            "name": "include",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "styleguide"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "json",
+                "design_md",
+                "context_md"
+              ],
+              "default": "json"
+            }
+          },
+          {
+            "name": "country",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Z]{2}$"
+            }
+          },
+          {
+            "name": "max_age_sec",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 15552000
+            }
+          },
+          {
+            "name": "refresh",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "cache_only",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "zdr",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Extracted brand profile for the resolved ISIN",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/XRequestId"
+              },
+              "X-Credits-Remaining": {
+                "$ref": "#/components/headers/XCreditsRemaining"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrandLookupResponse"
+                },
+                "example": {
+                  "data": {
+                    "domain": "nike.com",
+                    "url": "https://www.nike.com/",
+                    "name": "Nike",
+                    "description": "Just Do It. Athletic footwear, apparel and equipment.",
+                    "language": "en",
+                    "logos": [
+                      {
+                        "url": "https://img.gainflow.ai/nike.com",
+                        "type": "logo"
+                      }
+                    ],
+                    "colors": [
+                      {
+                        "hex": "#111111",
+                        "role": "primary"
+                      }
+                    ],
+                    "fonts": [
+                      {
+                        "family": "Helvetica Neue",
+                        "source": "css"
+                      }
+                    ],
+                    "social_links": {},
+                    "contact": {
+                      "emails": [],
+                      "phones": []
+                    }
+                  },
+                  "meta": {
+                    "request_id": "req_019a0000000070008000000000000011",
+                    "status_code": 200,
+                    "outcome": "ok",
+                    "fetched_at": "2026-12-31T12:00:00Z",
+                    "cached": true,
+                    "cache_layer": "redis",
+                    "country": "US",
+                    "credits_used": 5,
+                    "credits_remaining": 4990,
+                    "duration_ms": 160,
+                    "resolved_identifier": {
+                      "type": "isin",
+                      "value": "US6541061031",
+                      "domain": "nike.com",
+                      "source": "wikidata_isin"
+                    }
+                  }
+                }
+              },
+              "text/markdown": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestProblem"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedProblem"
+          },
+          "402": {
+            "$ref": "#/components/responses/PaymentRequiredProblem"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenProblem"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundProblem"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableProblem"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimitedProblem"
+          },
+          "502": {
+            "$ref": "#/components/responses/UpstreamFailedProblem"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailableProblem"
+          }
+        }
+      }
+    },
+    "/v1/brands/crypto/{identifier}": {
+      "get": {
+        "tags": [
+          "Brands"
+        ],
+        "operationId": "getBrandByCrypto",
+        "summary": "Get brand by cryptocurrency symbol",
+        "description": "Resolve a verified cryptocurrency symbol (for example `BTC`, `ETH`, `SOL`, `USDC`) to its official project domain and return the full brand profile (5 credits base when found; +5 with `include=context` or `format=context_md`). Unknown symbols return `404` at 0 credits.",
+        "parameters": [
+          {
+            "name": "identifier",
+            "in": "path",
+            "required": true,
+            "description": "Cryptocurrency ticker symbol (for example `BTC`, `ETH`, `SOL`).",
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 10
+            }
+          },
+          {
+            "name": "include",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "styleguide"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "json",
+                "design_md",
+                "context_md"
+              ],
+              "default": "json"
+            }
+          },
+          {
+            "name": "country",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Z]{2}$"
+            }
+          },
+          {
+            "name": "max_age_sec",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 15552000
+            }
+          },
+          {
+            "name": "refresh",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "cache_only",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "zdr",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Extracted brand profile for the resolved cryptocurrency symbol",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/XRequestId"
+              },
+              "X-Credits-Remaining": {
+                "$ref": "#/components/headers/XCreditsRemaining"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrandLookupResponse"
+                },
+                "example": {
+                  "data": {
+                    "domain": "ethereum.org",
+                    "url": "https://ethereum.org/",
+                    "name": "Ethereum",
+                    "description": "Open-source platform for decentralized applications.",
+                    "language": "en",
+                    "logos": [
+                      {
+                        "url": "https://img.gainflow.ai/ethereum.org",
+                        "type": "logo"
+                      }
+                    ],
+                    "colors": [
+                      {
+                        "hex": "#627eea",
+                        "role": "primary"
+                      }
+                    ],
+                    "fonts": [
+                      {
+                        "family": "Inter",
+                        "source": "css"
+                      }
+                    ],
+                    "social_links": {},
+                    "contact": {
+                      "emails": [],
+                      "phones": []
+                    }
+                  },
+                  "meta": {
+                    "request_id": "req_019a0000000070008000000000000012",
+                    "status_code": 200,
+                    "outcome": "ok",
+                    "fetched_at": "2026-12-31T12:00:00Z",
+                    "cached": true,
+                    "cache_layer": "redis",
+                    "country": "US",
+                    "credits_used": 5,
+                    "credits_remaining": 4985,
+                    "duration_ms": 112,
+                    "resolved_identifier": {
+                      "type": "crypto",
+                      "value": "ETH",
+                      "domain": "ethereum.org",
+                      "source": "verified_crypto_directory"
+                    }
+                  }
+                }
+              },
+              "text/markdown": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestProblem"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedProblem"
+          },
+          "402": {
+            "$ref": "#/components/responses/PaymentRequiredProblem"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenProblem"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundProblem"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableProblem"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimitedProblem"
+          },
+          "502": {
+            "$ref": "#/components/responses/UpstreamFailedProblem"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailableProblem"
+          }
+        }
+      }
+    },
     "/v1/brands/{domain}": {
       "get": {
         "tags": [
@@ -940,7 +1644,7 @@
         ],
         "operationId": "getBrandByDomain",
         "summary": "Get brand, styleguide, and KYB by domain",
-        "description": "Get a company's logo, brand colors and fonts from its domain, with UI styleguide tokens (inline SVG, icon, OG banner, lettermark SVG fallback, hero slogan, theme mode, CSS role colors, button shape/radius, fonts, socials, legal entity) and optional KYB/merchant underwriting audit (`include=styleguide,kyb` -> NAICS 2022, PKD 2025, SIC, Visa/Mastercard MCC + risk tier, ToS/refund/privacy compliance, restricted flags, and verbatim evidence quote). Pass `format=design_md` to receive a ready-to-paste `DESIGN.md` Markdown spec directly (`text/markdown`). Cached 90 days (up to 180 days) in Redis and Postgres (5 credits, KYB audit included).",
+        "description": "Get a company's logo, brand colors and fonts from its domain, with UI styleguide tokens (inline SVG, icon, OG banner, lettermark SVG fallback, hero slogan, theme mode, CSS role colors, button shape/radius, fonts, socials, legal entity) and optional KYB/merchant underwriting audit (`include=styleguide,kyb` -> NAICS 2022, PKD 2025, SIC, Visa/Mastercard MCC + risk tier, ToS/refund/privacy compliance, restricted flags, and verbatim evidence quote). Pass `format=design_md` to receive a ready-to-paste `DESIGN.md` Markdown spec directly (`text/markdown`). Cached 90 days (up to 180 days) in Redis and Postgres (5 credits, KYB audit included; +5 credits when `include=context` or `format=context_md` delivers AI brand context).",
         "parameters": [
           {
             "name": "domain",
@@ -957,7 +1661,7 @@
             "name": "include",
             "in": "query",
             "required": false,
-            "description": "Comma-separated sections (`styleguide`, `kyb`, or `styleguide,kyb`). Defaults to `styleguide`.",
+            "description": "Comma-separated sections (`styleguide`, `kyb`, `screenshot`, `context`, e.g. `styleguide,context` or `styleguide,screenshot`). Defaults to `styleguide`.",
             "schema": {
               "type": "string",
               "default": "styleguide"
@@ -967,12 +1671,13 @@
             "name": "format",
             "in": "query",
             "required": false,
-            "description": "Output format (`json` returns the structured profile; `design_md` returns a raw `text/markdown` `DESIGN.md` spec ready for coding agents).",
+            "description": "Output format (`json` returns the structured profile; `design_md` returns a raw `text/markdown` `DESIGN.md` spec; `context_md` returns a raw `text/markdown` prompt-ready company context brief).",
             "schema": {
               "type": "string",
               "enum": [
                 "json",
-                "design_md"
+                "design_md",
+                "context_md"
               ],
               "default": "json"
             }
@@ -981,7 +1686,7 @@
             "name": "country",
             "in": "query",
             "required": false,
-            "description": "Optional ISO-3166-1 alpha-2 country code. When omitted, European ccTLDs (.pl, .de, .uk, .fr, .nl, .es, .it, .cz, .se, .at, .ch) route automatically to matching locales and European exits; other domains default to US.",
+            "description": "Optional ISO-3166-1 alpha-2 country code. Direct exit locations are US, PL, GB, DE, SG, BR, and IN (live list at `GET /v1/countries`); other country codes fall back to the nearest direct exit region while forwarding locale hints. When omitted, European ccTLDs (.pl, .de, .uk, .fr, .nl, .es, .it, .cz, .se, .at, .ch) route to matching locales and European exits; other domains default to US. Check `meta.country`, `meta.country_mismatch`, and `meta.warnings` for the actual exit country used.",
             "schema": {
               "type": "string",
               "pattern": "^[A-Z]{2}$"
@@ -1003,6 +1708,16 @@
             "name": "refresh",
             "in": "query",
             "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "cache_only",
+            "in": "query",
+            "required": false,
+            "description": "Return immediately from stored cache only. On a cache miss, responds with `404` (`NOT_FOUND`) at 0 credits without contacting the target site. Pair with `POST /v1/brands/prewarm`. Cannot be combined with `refresh`, `max_age_sec=0`, or `zdr=true`.",
             "schema": {
               "type": "boolean",
               "default": false
@@ -1127,11 +1842,11 @@
                     "cache_layer": "origin",
                     "country": "US",
                     "engine": "http",
-                    "credits_used": 1,
+                    "credits_used": 5,
                     "credits_breakdown": {
-                      "base": 1
+                      "base": 5
                     },
-                    "credits_remaining": 9999,
+                    "credits_remaining": 9995,
                     "duration_ms": 840
                   }
                 }
@@ -1181,7 +1896,7 @@
         ],
         "operationId": "getBrandLogo",
         "summary": "Get hosted brand logo image",
-        "description": "Hosted Logo CDN endpoint returning a sanitized SVG, PNG, WebP, or lettermark SVG logo for a domain. Also served directly at `https://img.gainflow.ai/{domain}?token=gf_pub_...` as a drop-in replacement for retired `logo.clearbit.com/{domain}` URLs (accepts `token`, `size`, `greyscale`, `grayscale`, `theme`, `fallback`, and `format` query params; 0 credits, 100,000 requests/month free with attribution to `https://gainflow.ai`, 1M-25M/month attribution-free on paid plans starting at $19/mo).",
+        "description": "Hosted Logo CDN endpoint returning a sanitized SVG, PNG, WebP, or lettermark SVG logo for a domain (`image/avif` is only returned when `format=avif` is explicitly requested). Also served directly at `https://img.gainflow.ai/{domain}?token=gf_pub_...` as a drop-in replacement for retired `logo.clearbit.com/{domain}` URLs (accepts `token`, `size`, `type`, `greyscale`, `grayscale`, `theme`, `fallback`, and `format` query params; 0 credits, 100,000 requests/month free with attribution to `https://gainflow.ai`, 1M-25M/month attribution-free on paid plans starting at $19/mo).",
         "security": [],
         "parameters": [
           {
@@ -1199,7 +1914,7 @@
             "name": "size",
             "in": "query",
             "required": false,
-            "description": "Target SVG height in pixels (16-512).",
+            "description": "Target height in pixels (16-512, snapped to cache buckets 32, 64, 128, 256, 512). SVG responses include both `height` and a proportional `width` computed from `viewBox`.",
             "schema": {
               "type": "integer",
               "minimum": 16,
@@ -1283,17 +1998,34 @@
             }
           },
           {
+            "name": "type",
+            "in": "query",
+            "required": false,
+            "description": "Preferred logo variant. `auto` (default) returns the best brand logo and falls back to the site icon or `fallback`. `wordmark` prefers the full logo with the brand name and never falls back to a site icon. `logo` returns a brand logo only (never a site icon). `icon` prefers the compact site icon.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "auto",
+                "logo",
+                "wordmark",
+                "icon"
+              ],
+              "default": "auto"
+            }
+          },
+          {
             "name": "format",
             "in": "query",
             "required": false,
-            "description": "Preferred image format hint (`auto`, `svg`, `png`, `webp`). Accepted for Clearbit drop-in compatibility.",
+            "description": "Preferred image format (`auto`, `svg`, `png`, `webp`, `avif`). `auto` returns SVG, PNG, or WebP and never returns AVIF; `image/avif` is returned only when `format=avif` is explicitly requested.",
             "schema": {
               "type": "string",
               "enum": [
                 "auto",
                 "svg",
                 "png",
-                "webp"
+                "webp",
+                "avif"
               ],
               "default": "auto"
             }
@@ -1333,9 +2065,16 @@
                 }
               },
               "X-Gainflow-Logo-Source": {
-                "description": "Origin of the returned asset (`inline_svg`, `raster`, `svg_url`, `icon`, or `lettermark`).",
+                "description": "Origin of the returned asset: `gcs_asset` (stored vector or raster logo), `inline_svg` (extracted inline SVG logo), `logo_url` (fetched brand logo file), `icon_url` (site icon fallback), or `lettermark` (generated monogram fallback).",
                 "schema": {
-                  "type": "string"
+                  "type": "string",
+                  "enum": [
+                    "gcs_asset",
+                    "inline_svg",
+                    "logo_url",
+                    "icon_url",
+                    "lettermark"
+                  ]
                 }
               },
               "X-Gainflow-Cache": {
@@ -1384,6 +2123,12 @@
                   "type": "string",
                   "format": "binary"
                 }
+              },
+              "image/avif": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
               }
             }
           },
@@ -1408,6 +2153,91 @@
         }
       }
     },
+    "/v1/brands/{domain}/screenshot": {
+      "get": {
+        "tags": [
+          "Brands"
+        ],
+        "operationId": "getBrandScreenshot",
+        "summary": "Get hosted brand homepage screenshot",
+        "description": "Hosted JPEG viewport screenshot of the company's homepage with cookie consent popups suppressed. Also served at `https://img.gainflow.ai/{domain}/screenshot?token=gf_pub_...` once captured via a brand lookup (`include=styleguide,screenshot`). Authenticated with the same publishable token (`gf_pub_...`) and monthly allowance as the Logo CDN (0 credits).",
+        "security": [],
+        "parameters": [
+          {
+            "name": "domain",
+            "in": "path",
+            "required": true,
+            "description": "Public domain name (e.g. `stripe.com` or `linear.app`).",
+            "schema": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 253
+            }
+          },
+          {
+            "name": "token",
+            "in": "query",
+            "required": false,
+            "description": "Publishable CDN token (`gf_pub_...`) from `app.gainflow.ai/api-keys`.",
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "v",
+            "in": "query",
+            "required": false,
+            "description": "Optional cache-busting content version tag returned in `assets.screenshot_url`.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{1,32}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Hosted homepage viewport JPEG screenshot",
+            "headers": {
+              "X-Gainflow-Cache": {
+                "description": "Whether the image was served from hot cache (`HIT`) or object storage (`MISS`).",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "HIT",
+                    "MISS"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestProblem"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedProblem"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenProblem"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundProblem"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimitedProblem"
+          }
+        }
+      }
+    },
     "/v1/brands/lookup": {
       "post": {
         "tags": [
@@ -1415,7 +2245,7 @@
         ],
         "operationId": "lookupBrand",
         "summary": "Look up a brand",
-        "description": "Get a company's logo, brand colors and fonts from its domain or website URL, with UI styleguide tokens, social links, firmographics, and an optional KYB/MCC/NAICS audit (`include: [\"styleguide\", \"kyb\"]`). Cached 90 days by default (up to 180 days; 24 hours with kyb; 5 credits, KYB audit included).",
+        "description": "Get a company's logo, brand colors and fonts from its domain or website URL, with UI styleguide tokens, social links, firmographics, and an optional KYB/MCC/NAICS audit (`include: [\"styleguide\", \"kyb\"]`). Cached 90 days by default (up to 180 days; 24 hours with kyb; 5 credits, KYB audit included; +5 credits when `include` contains `context` or `format` is `context_md` and AI brand context is delivered).",
         "parameters": [
           {
             "$ref": "#/components/parameters/IdempotencyKey"
@@ -1539,13 +2369,139 @@
                     "cache_layer": "origin",
                     "country": "US",
                     "engine": "http",
-                    "credits_used": 1,
+                    "credits_used": 5,
                     "credits_breakdown": {
-                      "base": 1
+                      "base": 5
                     },
-                    "credits_remaining": 9999,
+                    "credits_remaining": 9995,
                     "duration_ms": 840
                   }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestProblem"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedProblem"
+          },
+          "402": {
+            "$ref": "#/components/responses/PaymentRequiredProblem"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenProblem"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundProblem"
+          },
+          "409": {
+            "$ref": "#/components/responses/ConflictProblem"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableProblem"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimitedProblem"
+          },
+          "502": {
+            "$ref": "#/components/responses/UpstreamFailedProblem"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailableProblem"
+          }
+        }
+      }
+    },
+    "/v1/brands/transaction": {
+      "post": {
+        "tags": [
+          "Brands"
+        ],
+        "operationId": "lookupBrandFromTransaction",
+        "summary": "Identify brand from a card transaction descriptor",
+        "description": "Parse a card or bank statement descriptor (for example `STARBUCKS 1523 OMAHA NE`, `SQ *BLUE BOTTLE COFFEE SF CA`, or `PAYPAL *SPOTIFY`) with optional ISO-2 country code, resolve it conservatively to a verified brand domain, and return the full brand profile (5 credits base when matched; +5 with `include=context` or `format=context_md`). Uncertain, generic, or ambiguous descriptors return `404` (`NOT_FOUND`) at 0 credits rather than guessing.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BrandTransactionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Brand profile matched from card transaction descriptor",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/XRequestId"
+              },
+              "X-Credits-Remaining": {
+                "$ref": "#/components/headers/XCreditsRemaining"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrandLookupResponse"
+                },
+                "example": {
+                  "data": {
+                    "domain": "starbucks.com",
+                    "url": "https://www.starbucks.com/",
+                    "name": "Starbucks",
+                    "description": "Coffeehouse chain and roastery reserves.",
+                    "language": "en",
+                    "logos": [
+                      {
+                        "url": "https://img.gainflow.ai/starbucks.com",
+                        "type": "logo"
+                      }
+                    ],
+                    "colors": [
+                      {
+                        "hex": "#00704a",
+                        "role": "primary"
+                      }
+                    ],
+                    "fonts": [
+                      {
+                        "family": "SoDo Sans",
+                        "source": "css"
+                      }
+                    ],
+                    "social_links": {},
+                    "contact": {
+                      "emails": [],
+                      "phones": []
+                    }
+                  },
+                  "meta": {
+                    "request_id": "req_019a0000000070008000000000000020",
+                    "status_code": 200,
+                    "outcome": "ok",
+                    "fetched_at": "2026-12-31T12:00:00Z",
+                    "cached": true,
+                    "cache_layer": "redis",
+                    "country": "US",
+                    "credits_used": 5,
+                    "credits_remaining": 4995,
+                    "duration_ms": 95,
+                    "resolved_transaction": {
+                      "descriptor": "STARBUCKS 1523 OMAHA NE",
+                      "normalized_merchant": "STARBUCKS",
+                      "domain": "starbucks.com",
+                      "confidence": 0.95,
+                      "match_source": "merchant_alias"
+                    }
+                  }
+                }
+              },
+              "text/markdown": {
+                "schema": {
+                  "type": "string"
                 }
               }
             }
@@ -1590,7 +2546,7 @@
         ],
         "operationId": "batchLookupBrands",
         "summary": "Batch look up brands",
-        "description": "Enrich and classify up to 25 domains in parallel (logos, UI styleguide tokens, and optional NAICS/PKD/SIC/MCC + KYB audit).",
+        "description": "Enrich and classify up to 100 domains in parallel (logos, UI styleguide tokens, and optional NAICS/PKD/SIC/MCC + KYB audit). Invalid or unreachable domains fail per item at 0 credits without affecting the rest of the batch. Synchronous batches stop starting new domains once the request time budget is reached (55 s standard, 35 s with `context` or `format=context_md`, 35 s with `kyb`, 27 s with both) to stay inside HTTP and SDK timeouts; unstarted domains return per-item `504` (`UPSTREAM_FAILED`) at 0 credits and can be retried in a follow-up request.",
         "parameters": [
           {
             "$ref": "#/components/parameters/IdempotencyKey"
@@ -1720,8 +2676,8 @@
                   },
                   "meta": {
                     "request_id": "req_019a0000000070008000000000000005",
-                    "credits_used": 1,
-                    "credits_remaining": 9999,
+                    "credits_used": 5,
+                    "credits_remaining": 9995,
                     "duration_ms": 145
                   }
                 }
@@ -1751,6 +2707,316 @@
           },
           "503": {
             "$ref": "#/components/responses/ServiceUnavailableProblem"
+          }
+        }
+      }
+    },
+    "/v1/brands/prewarm": {
+      "post": {
+        "tags": [
+          "Brands"
+        ],
+        "operationId": "prewarmBrands",
+        "summary": "Prewarm brand cache in background",
+        "description": "Queue 1 to 100 public company domains for asynchronous brand cache warming at 0 credits so subsequent reads (including `cache_only=true`) return in under 1 second. Already-warm and in-flight domains are deduplicated without consuming daily prewarm allowance. Unavailable for Zero Data Retention accounts (`403`).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BrandPrewarmRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Prewarm domains queued or classified per item",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/XRequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrandPrewarmResponse"
+                },
+                "example": {
+                  "data": {
+                    "items": [
+                      {
+                        "domain": "linear.app",
+                        "status": "already_warm"
+                      },
+                      {
+                        "domain": "resend.com",
+                        "status": "queued"
+                      }
+                    ],
+                    "queued": 1,
+                    "already_warm": 1,
+                    "invalid": 0,
+                    "rate_limited": 0,
+                    "unavailable": 0
+                  },
+                  "meta": {
+                    "request_id": "req_prewarm_01",
+                    "credits_used": 0,
+                    "daily_limit": 500,
+                    "daily_remaining": 499,
+                    "duration_ms": 14
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestProblem"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedProblem"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenProblem"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimitedProblem"
+          }
+        }
+      }
+    },
+    "/v1/brands/subscriptions": {
+      "post": {
+        "tags": [
+          "Brands"
+        ],
+        "operationId": "createBrandSubscription",
+        "summary": "Subscribe to brand change webhooks",
+        "description": "Watch a public company domain for confirmed logo, primary brand color, brand name or company fact changes and deliver signed `brand.changed` events to an account webhook. Costs 5 credits per company per month. Two consecutive matching observations are required before notifying to prevent false alerts. Repeating the same `(domain, webhook_id)` returns the existing subscription at 0 extra credits.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BrandSubscriptionCreateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Existing active or paused subscription returned idempotently (0 credits)",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/XRequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrandSubscriptionResponse"
+                },
+                "example": {
+                  "data": {
+                    "id": "019a0000-0000-7000-8000-000000000042",
+                    "domain": "linear.app",
+                    "webhook_id": "019a0000-0000-7000-8000-000000000020",
+                    "status": "active",
+                    "last_notified_at": null,
+                    "next_billing_at": "2027-01-31T12:00:00.000Z",
+                    "created_at": "2026-12-31T12:00:00.000Z"
+                  },
+                  "meta": {
+                    "request_id": "req_019a0000",
+                    "credits_used": 0
+                  }
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Brand change subscription created (5 credits charged for first month)",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/XRequestId"
+              },
+              "X-Credits-Remaining": {
+                "$ref": "#/components/headers/XCreditsRemaining"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrandSubscriptionResponse"
+                },
+                "example": {
+                  "data": {
+                    "id": "019a0000-0000-7000-8000-000000000042",
+                    "domain": "linear.app",
+                    "webhook_id": "019a0000-0000-7000-8000-000000000020",
+                    "status": "active",
+                    "last_notified_at": null,
+                    "next_billing_at": "2027-01-31T12:00:00.000Z",
+                    "created_at": "2026-12-31T12:00:00.000Z"
+                  },
+                  "meta": {
+                    "request_id": "req_019a0000",
+                    "credits_used": 5,
+                    "credits_remaining": 4995
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestProblem"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedProblem"
+          },
+          "402": {
+            "$ref": "#/components/responses/PaymentRequiredProblem"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenProblem"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundProblem"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntityProblem"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimitedProblem"
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Brands"
+        ],
+        "operationId": "listBrandSubscriptions",
+        "summary": "List brand change subscriptions",
+        "description": "Return active and paused brand change webhook subscriptions for the authenticated account with cursor pagination.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/PageLimit"
+          },
+          {
+            "$ref": "#/components/parameters/PageCursor"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Active and paused brand subscriptions",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/XRequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrandSubscriptionListResponse"
+                },
+                "example": {
+                  "data": {
+                    "items": [
+                      {
+                        "id": "019a0000-0000-7000-8000-000000000042",
+                        "domain": "linear.app",
+                        "webhook_id": "019a0000-0000-7000-8000-000000000020",
+                        "status": "active",
+                        "last_notified_at": null,
+                        "next_billing_at": "2027-01-31T12:00:00.000Z",
+                        "created_at": "2026-12-31T12:00:00.000Z"
+                      }
+                    ],
+                    "total": 1,
+                    "has_more": false,
+                    "next_cursor": null
+                  },
+                  "meta": {
+                    "request_id": "req_019a0000"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestProblem"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedProblem"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenProblem"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimitedProblem"
+          }
+        }
+      }
+    },
+    "/v1/brands/subscriptions/{subscription_id}": {
+      "delete": {
+        "tags": [
+          "Brands"
+        ],
+        "operationId": "deleteBrandSubscription",
+        "summary": "Cancel a brand change subscription",
+        "description": "Cancel an active or paused brand change subscription so no further alerts or monthly charges occur.",
+        "parameters": [
+          {
+            "name": "subscription_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Subscription canceled",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/XRequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrandSubscriptionDeleteResponse"
+                },
+                "example": {
+                  "data": {
+                    "deleted": true,
+                    "id": "019a0000-0000-7000-8000-000000000042"
+                  },
+                  "meta": {
+                    "request_id": "req_019a0000"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestProblem"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedProblem"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenProblem"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundProblem"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimitedProblem"
           }
         }
       }
@@ -3619,13 +4885,57 @@
         ],
         "operationId": "listMonitors",
         "summary": "List monitors",
-        "description": "List website change monitors for the authenticated account.",
+        "description": "List website change monitors for the authenticated account. Pass `include=summary` (and optional `tz`) to receive a lightweight summary on each monitor from the same database snapshot, and optional `monitor_ids` to poll chosen monitors.",
         "parameters": [
           {
             "$ref": "#/components/parameters/PageLimit"
           },
           {
             "$ref": "#/components/parameters/PageCursor"
+          },
+          {
+            "name": "monitor_ids",
+            "in": "query",
+            "required": false,
+            "description": "Optional comma-separated list (or repeated query param) of up to 100 monitor UUIDs to filter by. Only monitors belonging to the authenticated account are returned.",
+            "schema": {
+              "type": "array",
+              "maxItems": 100,
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            "style": "form",
+            "explode": false
+          },
+          {
+            "name": "include",
+            "in": "query",
+            "required": false,
+            "description": "Optional comma-separated list of extra projections to include on each monitor (`summary` attaches a lightweight `summary` object and top-level `summary_window` from the same database snapshot).",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "summary"
+                ]
+              }
+            },
+            "style": "form",
+            "explode": false
+          },
+          {
+            "name": "tz",
+            "in": "query",
+            "required": false,
+            "description": "Optional viewer timezone for `summary.activity` daily buckets (IANA timezone name such as `Europe/Warsaw` or `Asia/Kathmandu`, or fixed ISO offset such as `+05:45` or `-03:30`). Defaults to `UTC`.",
+            "schema": {
+              "type": "string",
+              "default": "UTC",
+              "maxLength": 64
+            }
           }
         ],
         "responses": {
@@ -6009,6 +7319,43 @@
         }
       }
     },
+    "/v1/countries": {
+      "get": {
+        "tags": [
+          "Scraping"
+        ],
+        "operationId": "listCountries",
+        "summary": "List direct exit countries",
+        "description": "Returns the ISO-3166-1 alpha-2 country codes backed by dedicated Layer-1 datacenter exit pools in this environment, plus the console link for requesting additional country exits. Public, no authentication.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Active direct exit countries and country-request link metadata",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CountriesResponse"
+                },
+                "example": {
+                  "native_countries": [
+                    "US",
+                    "PL",
+                    "GB",
+                    "DE",
+                    "SG",
+                    "BR",
+                    "IN"
+                  ],
+                  "request_country_url": "https://app.gainflow.ai/scrape",
+                  "request_country_param": "request_country",
+                  "contact_email": "hello@gainflow.ai"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/billing/prices": {
       "get": {
         "tags": [
@@ -6443,6 +7790,15 @@
       },
       "ServiceUnavailableProblem": {
         "description": "Service is temporarily unavailable; retry shortly",
+        "headers": {
+          "Retry-After": {
+            "description": "Recommended retry delay in seconds.",
+            "schema": {
+              "type": "integer",
+              "example": 5
+            }
+          }
+        },
         "content": {
           "application/problem+json": {
             "schema": {
@@ -6574,7 +7930,7 @@
           "empty",
           "not_found"
         ],
-        "description": "Quality classification of the fetched target page. On a page read (`/v1/scrape`, batches, crawls) `ok` returned usable content (1 credit, or 2 with Stealth), `not_found` hit HTTP 404 or 410 (1 credit), `blocked` hit HTTP 403, another blocking status, a block page, or 5xx/no-answer (0 credits; reserved hold released), `empty` returned fewer than 300 characters of content (1 credit)."
+        "description": "Quality classification of the fetched target page. On a page read (`/v1/scrape`, batches, crawls) `ok` returned usable content (1 credit, or 2 with Stealth), `not_found` hit HTTP 404 or 410 (1 credit), `blocked` hit HTTP 403, another blocking status, a block page, or 5xx/no-answer (0 credits; reserved hold released), `empty` returned fewer than 300 characters of content (1 credit on `/v1/scrape`; 0 credits in batches, crawls and monitors)."
       },
       "LinkItem": {
         "type": "object",
@@ -6910,6 +8266,142 @@
             "type": "object",
             "additionalProperties": true,
             "description": "Optional JSON Schema guiding the extracted object structure."
+          },
+          "grounding": {
+            "type": "string",
+            "enum": [
+              "off",
+              "quotes"
+            ],
+            "description": "Optional provenance mode. Set `\"quotes\"` to return a server-verified `data.grounding` sidecar with verbatim quotes sliced from the page Markdown, heading section paths, character spans, and country/currency consistency checks without altering `data.extracted`."
+          }
+        }
+      },
+      "ScrapeGroundingItemChecks": {
+        "type": "object",
+        "required": [
+          "quote_exact",
+          "value_in_quote",
+          "same_section",
+          "currency_matches_country"
+        ],
+        "properties": {
+          "quote_exact": {
+            "type": "boolean"
+          },
+          "value_in_quote": {
+            "type": "boolean"
+          },
+          "same_section": {
+            "type": "boolean"
+          },
+          "currency_matches_country": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        }
+      },
+      "ScrapeGroundingItem": {
+        "type": "object",
+        "required": [
+          "path",
+          "quote",
+          "section",
+          "char_span",
+          "status",
+          "checks"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "RFC 6901 JSON Pointer into `data.extracted` (e.g. `/` or `/plans/0`)."
+          },
+          "quote": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Verbatim source snippet reconstructed server-side from the page Markdown."
+          },
+          "section": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Enclosing heading path (e.g. `Pricing > Plus`)."
+          },
+          "char_span": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "type": "integer"
+            }
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "verified",
+              "unverified",
+              "cross_section",
+              "currency_mismatch"
+            ]
+          },
+          "checks": {
+            "$ref": "#/components/schemas/ScrapeGroundingItemChecks"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ScrapeGroundingResult": {
+        "type": "object",
+        "required": [
+          "source_url",
+          "country",
+          "status",
+          "verified_ratio",
+          "items"
+        ],
+        "properties": {
+          "source_url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "country": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "verified",
+              "partial",
+              "unverified",
+              "currency_mismatch"
+            ]
+          },
+          "verified_ratio": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScrapeGroundingItem"
+            }
           }
         }
       },
@@ -7019,7 +8511,7 @@
           "country": {
             "type": "string",
             "pattern": "^[A-Z]{2}$",
-            "description": "Optional ISO-3166-1 alpha-2 country code. When omitted, European ccTLDs (.pl, .de, .uk, .fr, .nl, .es, .it, .cz, .se, .at, .ch) route automatically to matching locales and European exits; other domains default to US."
+            "description": "Optional ISO-3166-1 alpha-2 country code. Direct exit locations are US, PL, GB, DE, SG, BR, and IN (live list at `GET /v1/countries`); other country codes fall back to the nearest direct exit region while forwarding locale hints. When omitted, European ccTLDs (.pl, .de, .uk, .fr, .nl, .es, .it, .cz, .se, .at, .ch) route to matching locales and European exits; other domains default to US. Check `meta.country`, `meta.country_mismatch`, and `meta.warnings` for the actual exit country used."
           },
           "max_age_sec": {
             "type": "integer",
@@ -7374,6 +8866,17 @@
               "extracted": {
                 "description": "Structured JSON object extracted by LLM when extract is requested."
               },
+              "grounding": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/ScrapeGroundingResult"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Server-verified source quotes, heading section paths, character spans, and country/currency checks returned when `extract.grounding: \"quotes\"` is requested."
+              },
               "change_tracking": {
                 "$ref": "#/components/schemas/ChangeTrackingResult"
               }
@@ -7413,7 +8916,21 @@
                 "type": "boolean"
               },
               "country": {
-                "type": "string"
+                "type": "string",
+                "description": "Actual exit country used to fetch the page (ISO-3166-1 alpha-2)."
+              },
+              "requested_country": {
+                "type": "string",
+                "description": "Explicitly requested country code when it differed from the actual exit country (`meta.country`). Omitted when the exit country matched the request or no country was explicitly specified."
+              },
+              "country_mismatch": {
+                "type": "boolean",
+                "description": "True when an explicitly requested `country` could not be served from a direct exit in that country and fell back to another exit region (`meta.country`). Omitted when matched or no country was requested."
+              },
+              "country_request_url": {
+                "type": "string",
+                "format": "uri",
+                "description": "Console URL where the caller can request a dedicated exit pool for `meta.requested_country`. Present only when `meta.country_mismatch` is true and `meta.requested_country` does not yet have a direct exit pool."
               },
               "warnings": {
                 "type": "array",
@@ -7470,24 +8987,43 @@
               },
               "extract_truncated": {
                 "type": "boolean",
-                "description": "True when the page exceeded the LLM extraction input cap (400,000 characters by default) and `extract` read only the leading prefix. Pass `include_selectors` to narrow the page."
+                "description": "True when the document exceeded the LLM extraction input cap (1,000,000 characters by default on 1M-context models; lower on smaller fallback models) and `extract` read only the leading prefix. Pass `include_selectors` to narrow an HTML page."
               },
               "partial": {
                 "type": "boolean",
-                "description": "True when `return_partial: true` returned the fetched page after post-fetch enrichment (`extract` or PDF `ocr`) failed or hit an OCR credit/page limit."
+                "description": "True when only part of the requested result could be returned: either `return_partial: true` returned the fetched page after post-fetch enrichment (`extract` or PDF `ocr`) failed/hit a limit, or a PDF had unread pages (`partial_reason: \"pdf_incomplete\"`)."
               },
               "partial_reason": {
                 "type": "string",
-                "enum": [
+                "x-extensible-enum": [
                   "extract_failed",
                   "ocr_failed",
                   "ocr_insufficient_credits",
-                  "ocr_page_limit_exceeded"
+                  "ocr_page_limit_exceeded",
+                  "pdf_incomplete"
                 ],
-                "description": "Present alongside `partial: true` to indicate which post-fetch enrichment step fell back to the base fetched page."
+                "description": "Present alongside `partial: true` to indicate why the result is partial (`pdf_incomplete` when some PDF pages could not be read, or the enrichment step that fell back when `return_partial: true`)."
               },
               "ocr_used": {
                 "type": "boolean"
+              },
+              "pdf_pages_total": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Total number of pages in the fetched PDF document. Present on PDF responses."
+              },
+              "pdf_pages_extracted": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Number of pages whose text was actually extracted and returned. Present on PDF responses."
+              },
+              "pdf_missing_pages": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "description": "1-based page numbers that could not be extracted (for example due to page/size caps or page errors). Present only when one or more pages are missing alongside `partial: true` and `partial_reason: \"pdf_incomplete\"`."
               },
               "ai_model": {
                 "type": "string"
@@ -7531,6 +9067,9 @@
                 "example": 480
               }
             }
+          },
+          "trial": {
+            "$ref": "#/components/schemas/KeylessTrialNote"
           }
         },
         "example": {
@@ -7815,6 +9354,16 @@
             "type": "integer",
             "description": "Optional 1-credit LLM rule-judge charge applied only when a monitor with `prompt` detects a change.",
             "example": 1
+          },
+          "context": {
+            "type": "integer",
+            "description": "Optional 5-credit AI brand context charge applied only when `include=context` or `format=context_md` delivers AI brand context.",
+            "example": 5
+          },
+          "kyb": {
+            "type": "integer",
+            "description": "Optional KYB surcharge when billed separately (currently included in the base lookup price).",
+            "example": 0
           }
         }
       },
@@ -7884,7 +9433,7 @@
           "country": {
             "type": "string",
             "pattern": "^[A-Z]{2}$",
-            "description": "Optional ISO-3166-1 alpha-2 country code. When omitted, European ccTLDs (.pl, .de, .uk, .fr, .nl, .es, .it, .cz, .se, .at, .ch) route automatically to matching locales and European exits; other domains default to US."
+            "description": "Optional ISO-3166-1 alpha-2 country code. Direct exit locations are US, PL, GB, DE, SG, BR, and IN (live list at `GET /v1/countries`); other country codes fall back to the nearest direct exit region while forwarding locale hints. When omitted, European ccTLDs (.pl, .de, .uk, .fr, .nl, .es, .it, .cz, .se, .at, .ch) route to matching locales and European exits; other domains default to US. Check `meta.country`, `meta.country_mismatch`, and `meta.warnings` for the actual exit country used."
           },
           "max_age_sec": {
             "type": "integer",
@@ -8238,13 +9787,116 @@
                 "example": 480
               }
             }
+          },
+          "trial": {
+            "$ref": "#/components/schemas/KeylessTrialNote"
+          }
+        }
+      },
+      "KeylessTrialNote": {
+        "type": "object",
+        "description": "Only in answers given without an API key. Says that the answer came from the trial and where to get a free account.",
+        "required": [
+          "message",
+          "sign_up_url",
+          "agent_guide_url"
+        ],
+        "properties": {
+          "message": {
+            "type": "string",
+            "example": "Answered without an API key, as part of a small daily trial. A free account has 1,000 free credits/month, no card."
+          },
+          "sign_up_url": {
+            "type": "string",
+            "format": "uri",
+            "description": "Page where a person creates a free account and an API key."
+          },
+          "agent_guide_url": {
+            "type": "string",
+            "format": "uri",
+            "description": "Guide for an AI agent that asks its user for a key."
+          },
+          "adjusted": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Options that were above the trial's cap and were lowered to it.",
+            "example": [
+              "limit"
+            ]
+          }
+        }
+      },
+      "BrandTransactionRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "descriptor"
+        ],
+        "description": "Card or bank transaction descriptor to resolve conservatively to a verified brand (5 credits base on match, +5 with AI context, 0 credits on 404).",
+        "properties": {
+          "descriptor": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 180,
+            "description": "Raw statement descriptor (for example `STARBUCKS 1523 OMAHA NE` or `PAYPAL *SPOTIFY`).",
+            "example": "STARBUCKS 1523 OMAHA NE"
+          },
+          "country": {
+            "type": "string",
+            "pattern": "^[A-Z]{2}$",
+            "description": "Optional ISO-3166-1 alpha-2 country code to disambiguate regional merchants.",
+            "example": "US"
+          },
+          "include": {
+            "type": "array",
+            "maxItems": 4,
+            "default": [
+              "styleguide"
+            ],
+            "items": {
+              "type": "string",
+              "enum": [
+                "styleguide",
+                "kyb",
+                "screenshot",
+                "context"
+              ]
+            }
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "json",
+              "design_md",
+              "context_md"
+            ],
+            "default": "json"
+          },
+          "max_age_sec": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 15552000
+          },
+          "refresh": {
+            "type": "boolean",
+            "default": false
+          },
+          "cache_only": {
+            "type": "boolean",
+            "default": false
+          },
+          "zdr": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
       "BrandLookupRequest": {
         "type": "object",
         "additionalProperties": false,
-        "description": "Provide domain, url, or a work email address (free consumer webmail domains are rejected).",
+        "description": "Provide domain, url, work email, stock ticker, ISO 6166 ISIN, or crypto symbol (free consumer webmail domains are rejected).",
         "properties": {
           "domain": {
             "type": "string",
@@ -8262,9 +9914,27 @@
             "maxLength": 254,
             "description": "Work email address whose domain is extracted (e.g. `founder@stripe.com` -> `stripe.com`)."
           },
+          "ticker": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16,
+            "description": "Public stock ticker symbol (for example `NKE`, `AAPL`, `SAP.DE`). Ambiguous or unknown symbols return `404` at 0 credits."
+          },
+          "isin": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16,
+            "description": "12-character ISO 6166 ISIN with valid check digit (for example `US6541061031`)."
+          },
+          "crypto": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16,
+            "description": "Verified cryptocurrency symbol (for example `BTC`, `ETH`, `SOL`)."
+          },
           "include": {
             "type": "array",
-            "maxItems": 2,
+            "maxItems": 4,
             "default": [
               "styleguide"
             ],
@@ -8272,24 +9942,27 @@
               "type": "string",
               "enum": [
                 "styleguide",
-                "kyb"
+                "kyb",
+                "screenshot",
+                "context"
               ]
             },
-            "description": "Sections to include (`styleguide` is part of every lookup; adding `kyb` runs NAICS/PKD/SIC/MCC + KYB compliance & evidence audit at no extra cost)."
+            "description": "Sections to include (`styleguide` is part of every lookup; `context` adds grounded AI company context including mission, audience, products with verified prices, brand voice, explicit competitors and Markdown; `screenshot` adds the cookie-popup-free homepage screenshot URL; `kyb` adds NAICS/PKD/SIC/MCC + KYB compliance & evidence audit at no extra cost)."
           },
           "format": {
             "type": "string",
             "enum": [
               "json",
-              "design_md"
+              "design_md",
+              "context_md"
             ],
             "default": "json",
-            "description": "Output format. When `design_md`, the response includes a rendered `design_md` Markdown spec alongside `data`."
+            "description": "Output format. When `design_md`, includes `design_md`; when `context_md`, includes prompt-ready `context_md`."
           },
           "country": {
             "type": "string",
             "pattern": "^[A-Z]{2}$",
-            "description": "Optional ISO-3166-1 alpha-2 country code. When omitted, European ccTLDs (.pl, .de, .uk, .fr, .nl, .es, .it, .cz, .se, .at, .ch) route automatically to matching locales and European exits; other domains default to US."
+            "description": "Optional ISO-3166-1 alpha-2 country code. Direct exit locations are US, PL, GB, DE, SG, BR, and IN (live list at `GET /v1/countries`); other country codes fall back to the nearest direct exit region while forwarding locale hints. When omitted, European ccTLDs (.pl, .de, .uk, .fr, .nl, .es, .it, .cz, .se, .at, .ch) route to matching locales and European exits; other domains default to US. Check `meta.country`, `meta.country_mismatch`, and `meta.warnings` for the actual exit country used."
           },
           "max_age_sec": {
             "type": "integer",
@@ -8301,6 +9974,11 @@
           "refresh": {
             "type": "boolean",
             "default": false
+          },
+          "cache_only": {
+            "type": "boolean",
+            "default": false,
+            "description": "Return immediately from stored cache only. On a cache miss, responds with `404` (`NOT_FOUND`) at 0 credits. Cannot be combined with `refresh`, `max_age_sec=0`, or `zdr=true`."
           },
           "zdr": {
             "type": "boolean",
@@ -8329,6 +10007,27 @@
             "format": "uri",
             "description": "Hosted Gainflow Logo CDN URL (`https://img.gainflow.ai/{domain}`)."
           },
+          "symbol_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Standalone symbol/logomark URL without wordmark when available from the site."
+          },
+          "symbol_svg": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Sanitized standalone symbol/logomark SVG without wordmark, normalized to stay visible on light backgrounds."
+          },
+          "symbol_dark_svg": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Dark-background standalone symbol/logomark SVG variant (e.g. white ink for dark surfaces) when distinct from `symbol_svg`; `null` when `symbol_svg` works on both light and dark surfaces."
+          },
           "icon_url": {
             "type": [
               "string",
@@ -8340,6 +10039,21 @@
               "string",
               "null"
             ]
+          },
+          "screenshot_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uri",
+            "description": "Hosted homepage viewport JPEG screenshot URL (`https://img.gainflow.ai/{domain}/screenshot?v=...&token=...`) when `include` contains `screenshot` (non-ZDR)."
+          },
+          "screenshot_data_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Transient inline `data:image/jpeg;base64,...` homepage screenshot returned only on Zero Data Retention (`zdr=true`) requests when `include` contains `screenshot`."
           },
           "lettermark_svg": {
             "type": "string"
@@ -8431,6 +10145,701 @@
               "rounded",
               "sharp"
             ]
+          },
+          "typography_scale": {
+            "type": "array",
+            "description": "Measured heading, body, button, and small typography scale from the rendered page.",
+            "items": {
+              "type": "object",
+              "required": [
+                "role",
+                "size_px"
+              ],
+              "properties": {
+                "role": {
+                  "type": "string",
+                  "enum": [
+                    "h1",
+                    "h2",
+                    "h3",
+                    "body",
+                    "button",
+                    "small"
+                  ]
+                },
+                "family": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "size_px": {
+                  "type": "number"
+                },
+                "weight": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "line_height_px": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "letter_spacing": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "spacing": {
+            "type": "object",
+            "description": "Measured spacing rhythm, container width, section padding, and grid gaps.",
+            "required": [
+              "scale_px",
+              "container_max_width_px",
+              "section_padding_y_px",
+              "grid_gaps_px"
+            ],
+            "properties": {
+              "scale_px": {
+                "type": "array",
+                "items": {
+                  "type": "integer"
+                }
+              },
+              "container_max_width_px": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "section_padding_y_px": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "grid_gaps_px": {
+                "type": "array",
+                "items": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "shadows": {
+            "type": "array",
+            "description": "Measured CSS box-shadow tokens ordered by frequency.",
+            "items": {
+              "type": "object",
+              "required": [
+                "value",
+                "count"
+              ],
+              "properties": {
+                "value": {
+                  "type": "string"
+                },
+                "count": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "radii": {
+            "type": "array",
+            "description": "Measured border-radius tokens grouped by UI role (button, card, input, pill).",
+            "items": {
+              "type": "object",
+              "required": [
+                "role",
+                "value",
+                "count"
+              ],
+              "properties": {
+                "role": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                },
+                "count": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "buttons": {
+            "type": "array",
+            "description": "Measured visible button style variants (excluding plain underline text links).",
+            "items": {
+              "type": "object",
+              "required": [
+                "variant",
+                "bg_hex",
+                "text_hex",
+                "border_hex",
+                "border_width_px",
+                "border_radius",
+                "padding"
+              ],
+              "properties": {
+                "variant": {
+                  "type": "string"
+                },
+                "bg_hex": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "text_hex": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "border_hex": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "border_width_px": {
+                  "type": "number"
+                },
+                "border_radius": {
+                  "type": "string"
+                },
+                "padding": {
+                  "type": "string"
+                },
+                "font_family": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "font_size_px": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "font_weight": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "box_shadow": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "sample_text": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "hover": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "description": "Measured CSS :hover overrides from loaded stylesheets when explicitly declared for this button.",
+                  "properties": {
+                    "bg_hex": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "text_hex": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "border_hex": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "opacity": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "transform": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "cards": {
+            "type": "array",
+            "description": "Measured card/surface container tokens.",
+            "items": {
+              "type": "object",
+              "required": [
+                "bg_hex",
+                "border_hex",
+                "border_radius",
+                "padding"
+              ],
+              "properties": {
+                "bg_hex": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "border_hex": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "border_radius": {
+                  "type": "string"
+                },
+                "padding": {
+                  "type": "string"
+                },
+                "box_shadow": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "inputs": {
+            "type": "array",
+            "description": "Measured visible form input tokens (background, text, border, radius, padding, height).",
+            "items": {
+              "type": "object",
+              "required": [
+                "bg_hex",
+                "text_hex",
+                "border_hex",
+                "border_width_px",
+                "border_radius",
+                "padding",
+                "height_px"
+              ],
+              "properties": {
+                "bg_hex": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "text_hex": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "border_hex": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "border_width_px": {
+                  "type": "number"
+                },
+                "border_radius": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "padding": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "height_px": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "badges": {
+            "type": "array",
+            "description": "Measured badge, tag, and chip tokens.",
+            "items": {
+              "type": "object",
+              "required": [
+                "bg_hex",
+                "text_hex",
+                "border_hex",
+                "border_radius",
+                "font_size_px",
+                "sample_text"
+              ],
+              "properties": {
+                "bg_hex": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "text_hex": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "border_hex": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "border_radius": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "font_size_px": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "sample_text": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "palette": {
+            "type": "object",
+            "description": "Extended palette details: where each color is used, WCAG 2.1 contrast pairs, CSS gradients, and declared light/dark theme tokens.",
+            "required": [
+              "usage",
+              "contrast_pairs"
+            ],
+            "properties": {
+              "usage": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "hex",
+                    "used_in"
+                  ],
+                  "properties": {
+                    "hex": {
+                      "type": "string"
+                    },
+                    "used_in": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              },
+              "contrast_pairs": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "role",
+                    "foreground",
+                    "background",
+                    "ratio",
+                    "aa_normal",
+                    "aa_large",
+                    "aaa_normal"
+                  ],
+                  "properties": {
+                    "role": {
+                      "type": "string"
+                    },
+                    "foreground": {
+                      "type": "string"
+                    },
+                    "background": {
+                      "type": "string"
+                    },
+                    "ratio": {
+                      "type": "number"
+                    },
+                    "aa_normal": {
+                      "type": "boolean"
+                    },
+                    "aa_large": {
+                      "type": "boolean"
+                    },
+                    "aaa_normal": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              },
+              "gradients": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "css_value",
+                    "role",
+                    "stops"
+                  ],
+                  "properties": {
+                    "css_value": {
+                      "type": "string"
+                    },
+                    "role": {
+                      "type": "string"
+                    },
+                    "stops": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              },
+              "theme_tokens": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "description": "Explicit light and/or dark mode CSS variables declared by the page (never synthesized when absent).",
+                "properties": {
+                  "light": {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "background": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "surface": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "text": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "primary": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    }
+                  },
+                  "dark": {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "background": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "surface": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "text": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "primary": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "layout": {
+            "type": "object",
+            "description": "Measured homepage layout structure (navigation bar, hero geometry, and major section bands).",
+            "properties": {
+              "nav": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "required": [
+                  "height_px",
+                  "sticky",
+                  "bg_hex",
+                  "text_hex",
+                  "link_count",
+                  "has_search",
+                  "has_cta"
+                ],
+                "properties": {
+                  "height_px": {
+                    "type": "number"
+                  },
+                  "sticky": {
+                    "type": "boolean"
+                  },
+                  "bg_hex": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "text_hex": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "link_count": {
+                    "type": "integer"
+                  },
+                  "has_search": {
+                    "type": "boolean"
+                  },
+                  "has_cta": {
+                    "type": "boolean"
+                  }
+                }
+              },
+              "hero": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "required": [
+                  "height_px",
+                  "alignment",
+                  "has_bg_image",
+                  "has_gradient",
+                  "columns",
+                  "bg_hex"
+                ],
+                "properties": {
+                  "height_px": {
+                    "type": "number"
+                  },
+                  "alignment": {
+                    "type": "string",
+                    "enum": [
+                      "left",
+                      "center",
+                      "right"
+                    ]
+                  },
+                  "has_bg_image": {
+                    "type": "boolean"
+                  },
+                  "has_gradient": {
+                    "type": "boolean"
+                  },
+                  "columns": {
+                    "type": "integer"
+                  },
+                  "bg_hex": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              },
+              "sections": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "tag",
+                    "landmark",
+                    "height_px",
+                    "bg_hex",
+                    "columns",
+                    "has_grid",
+                    "has_bg_image"
+                  ],
+                  "properties": {
+                    "tag": {
+                      "type": "string"
+                    },
+                    "landmark": {
+                      "type": "string"
+                    },
+                    "height_px": {
+                      "type": "number"
+                    },
+                    "bg_hex": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "columns": {
+                      "type": "integer"
+                    },
+                    "has_grid": {
+                      "type": "boolean"
+                    },
+                    "has_bg_image": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       },
@@ -8467,6 +10876,20 @@
               "string",
               "null"
             ]
+          },
+          "industry": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Factual company industry from Schema.org JSON-LD, verified Wikidata (P452), or KYB NAICS classification; null when unavailable."
+          },
+          "employees": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Factual employee count from Schema.org JSON-LD or verified Wikidata (P1128); null when unavailable."
           }
         }
       },
@@ -9279,6 +11702,33 @@
                     "has_opaque_background"
                   ],
                   "description": "Background suitability of this logo variant (`light` for light surfaces, `dark` for dark surfaces, `has_opaque_background` when the asset carries its own backdrop)."
+                },
+                "format": {
+                  "type": "string",
+                  "enum": [
+                    "svg",
+                    "png",
+                    "webp",
+                    "jpeg",
+                    "ico",
+                    "gif",
+                    "avif"
+                  ],
+                  "description": "Detected image format of the logo asset."
+                },
+                "width": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "description": "Intrinsic pixel or viewBox width when known."
+                },
+                "height": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "description": "Intrinsic pixel or viewBox height when known."
                 }
               }
             }
@@ -9336,6 +11786,62 @@
                     "google_fonts",
                     "css"
                   ]
+                },
+                "role": {
+                  "type": "string",
+                  "enum": [
+                    "heading",
+                    "body",
+                    "button",
+                    "nav",
+                    "code"
+                  ],
+                  "description": "Primary UI role for this font family on the rendered page."
+                },
+                "roles": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "heading",
+                      "body",
+                      "button",
+                      "nav",
+                      "code"
+                    ]
+                  },
+                  "description": "All measured UI roles where this font family is used."
+                },
+                "weights": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer"
+                  },
+                  "description": "Numeric CSS font weights observed on the page or declared in its stylesheet."
+                },
+                "origin": {
+                  "type": "string",
+                  "enum": [
+                    "google",
+                    "adobe",
+                    "system",
+                    "custom"
+                  ],
+                  "description": "Font provider classification (`google`, `adobe`, `system`, or `custom`)."
+                },
+                "fallbacks": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Fallback font families declared in the CSS `font-family` stack."
+                },
+                "font_files": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Loaded font file URLs (`.woff2`/`.woff`/`.ttf`) when observed."
                 }
               }
             }
@@ -9384,6 +11890,13 @@
               }
             ]
           },
+          "context": {
+            "$ref": "#/components/schemas/BrandAiContext"
+          },
+          "context_markdown": {
+            "type": "string",
+            "description": "Prompt-ready Markdown rendering of `context`, populated when `include` contains `context`."
+          },
           "resolution_status": {
             "type": "string",
             "enum": [
@@ -9426,6 +11939,10 @@
                   "null"
                 ]
               },
+              "button_on_contrasting_surface": {
+                "type": "boolean",
+                "description": "True when a light/white primary CTA was verified against contrasting hero surround pixels."
+              },
               "registry_sources": {
                 "type": "array",
                 "items": {
@@ -9433,6 +11950,123 @@
                 }
               }
             }
+          }
+        }
+      },
+      "BrandAiContext": {
+        "type": "object",
+        "description": "Grounded AI company context derived strictly from the company's own public pages, returned when `include` contains `context`.",
+        "required": [
+          "summary",
+          "mission",
+          "target_audience",
+          "products",
+          "tone_of_voice",
+          "competitors",
+          "source_urls",
+          "generated_at"
+        ],
+        "properties": {
+          "summary": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mission": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "target_audience": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tone_of_voice": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "products": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "name",
+                "description",
+                "price",
+                "source_url"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "price": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Exact price only when explicitly stated on the inspected pages; otherwise null."
+                },
+                "source_url": {
+                  "type": "string",
+                  "format": "uri"
+                }
+              }
+            }
+          },
+          "competitors": {
+            "type": "array",
+            "maxItems": 5,
+            "description": "Up to 5 competitors explicitly named on the company's own pages; empty when none are mentioned.",
+            "items": {
+              "type": "object",
+              "required": [
+                "name",
+                "domain",
+                "evidence",
+                "source_url"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "domain": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "evidence": {
+                  "type": "string"
+                },
+                "source_url": {
+                  "type": "string",
+                  "format": "uri"
+                }
+              }
+            }
+          },
+          "source_urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri"
+            }
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -9449,6 +12083,10 @@
           "design_md": {
             "type": "string",
             "description": "Rendered `DESIGN.md` Markdown spec, populated in JSON responses when `format=design_md` is requested on `POST /v1/brands/lookup` (`GET /v1/brands/{domain}?format=design_md` returns raw `text/markdown`)."
+          },
+          "context_md": {
+            "type": "string",
+            "description": "Prompt-ready company context Markdown brief, populated in JSON responses when `format=context_md` is requested on `POST /v1/brands/lookup` (`GET /v1/brands/{domain}?format=context_md` returns raw `text/markdown`)."
           },
           "meta": {
             "type": "object",
@@ -9525,9 +12163,169 @@
                 "type": "integer",
                 "example": 4950
               },
+              "resolved_identifier": {
+                "type": "object",
+                "description": "Present when the brand was looked up by stock ticker, ISIN, or crypto symbol.",
+                "required": [
+                  "type",
+                  "value",
+                  "domain",
+                  "source"
+                ],
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "ticker",
+                      "isin",
+                      "crypto"
+                    ]
+                  },
+                  "value": {
+                    "type": "string"
+                  },
+                  "domain": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string"
+                  }
+                }
+              },
+              "resolved_transaction": {
+                "type": "object",
+                "description": "Present when the brand was resolved from a card transaction descriptor via `POST /v1/brands/transaction`.",
+                "required": [
+                  "descriptor",
+                  "normalized_merchant",
+                  "domain",
+                  "confidence",
+                  "match_source"
+                ],
+                "properties": {
+                  "descriptor": {
+                    "type": "string"
+                  },
+                  "normalized_merchant": {
+                    "type": "string"
+                  },
+                  "domain": {
+                    "type": "string"
+                  },
+                  "confidence": {
+                    "type": "number"
+                  },
+                  "match_source": {
+                    "type": "string",
+                    "enum": [
+                      "embedded_domain",
+                      "merchant_alias",
+                      "brand_index"
+                    ]
+                  }
+                }
+              },
+              "missing_includes": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "styleguide",
+                    "kyb",
+                    "screenshot",
+                    "context"
+                  ]
+                },
+                "description": "Present only when one or more explicitly requested `include` sections could not be generated for this site. Omitted when every requested section succeeded."
+              },
+              "warnings": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Present only when non-fatal partial-result warnings apply (for example, when a requested `context` or `screenshot` could not be produced for the site)."
+              },
               "duration_ms": {
                 "type": "integer",
                 "example": 480
+              }
+            }
+          }
+        }
+      },
+      "BrandSearchItem": {
+        "type": "object",
+        "required": [
+          "name",
+          "domain",
+          "icon"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Nike"
+          },
+          "domain": {
+            "type": "string",
+            "example": "nike.com"
+          },
+          "icon": {
+            "type": "string",
+            "format": "uri",
+            "example": "https://img.gainflow.ai/nike.com?type=icon&size=64"
+          }
+        }
+      },
+      "BrandSearchResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "query",
+              "results"
+            ],
+            "properties": {
+              "query": {
+                "type": "string",
+                "example": "nik"
+              },
+              "results": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/BrandSearchItem"
+                }
+              }
+            }
+          },
+          "meta": {
+            "type": "object",
+            "required": [
+              "request_id",
+              "cached",
+              "credits_used",
+              "duration_ms"
+            ],
+            "properties": {
+              "request_id": {
+                "type": "string",
+                "example": "550e8400-e29b-41d4-a716-446655440000"
+              },
+              "cached": {
+                "type": "boolean",
+                "example": true
+              },
+              "credits_used": {
+                "type": "integer",
+                "example": 0
+              },
+              "duration_ms": {
+                "type": "integer",
+                "example": 6
               }
             }
           }
@@ -9543,16 +12341,16 @@
           "domains": {
             "type": "array",
             "minItems": 1,
-            "maxItems": 25,
+            "maxItems": 100,
             "items": {
               "type": "string",
-              "minLength": 3,
+              "minLength": 1,
               "maxLength": 253
             }
           },
           "include": {
             "type": "array",
-            "maxItems": 2,
+            "maxItems": 4,
             "default": [
               "styleguide"
             ],
@@ -9560,7 +12358,9 @@
               "type": "string",
               "enum": [
                 "styleguide",
-                "kyb"
+                "kyb",
+                "screenshot",
+                "context"
               ]
             }
           },
@@ -9568,7 +12368,8 @@
             "type": "string",
             "enum": [
               "json",
-              "design_md"
+              "design_md",
+              "context_md"
             ],
             "default": "json",
             "description": "Output format per item (`json` returns structured profiles; `design_md` also populates `design_md` on each succeeded item)."
@@ -9588,10 +12389,314 @@
             "type": "boolean",
             "default": false
           },
+          "cache_only": {
+            "type": "boolean",
+            "default": false,
+            "description": "Read from stored cache only; uncached domains fail per item with `404` (`NOT_FOUND`) at 0 credits. Cannot be combined with `refresh`, `max_age_sec=0`, or `zdr=true`."
+          },
           "zdr": {
             "type": "boolean",
             "default": false,
             "description": "Skip caching and result retention for this request. Requires the Scale or Enterprise plan (returns 403 FORBIDDEN on lower plans) unless always-ZDR is enabled on the account."
+          }
+        }
+      },
+      "BrandPrewarmRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "domains"
+        ],
+        "properties": {
+          "domains": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 253
+            }
+          },
+          "country": {
+            "type": "string",
+            "pattern": "^[A-Z]{2}$"
+          }
+        }
+      },
+      "BrandSubscriptionCreateRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "domain",
+          "webhook_id"
+        ],
+        "properties": {
+          "domain": {
+            "type": "string",
+            "description": "Public company domain to monitor (for example, `linear.app`).",
+            "example": "linear.app"
+          },
+          "webhook_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Account webhook ID subscribed to `brand.changed` events.",
+            "example": "019a0000-0000-7000-8000-000000000020"
+          }
+        }
+      },
+      "BrandSubscription": {
+        "type": "object",
+        "required": [
+          "id",
+          "domain",
+          "webhook_id",
+          "status",
+          "last_notified_at",
+          "next_billing_at",
+          "created_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "domain": {
+            "type": "string",
+            "example": "linear.app"
+          },
+          "webhook_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "paused",
+              "canceled"
+            ]
+          },
+          "last_notified_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "next_billing_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "BrandSubscriptionResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/BrandSubscription"
+          },
+          "meta": {
+            "type": "object",
+            "required": [
+              "request_id",
+              "credits_used"
+            ],
+            "properties": {
+              "request_id": {
+                "type": "string"
+              },
+              "credits_used": {
+                "type": "integer",
+                "example": 5
+              },
+              "credits_remaining": {
+                "type": "integer",
+                "example": 4995
+              }
+            }
+          }
+        }
+      },
+      "BrandSubscriptionListResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "items",
+              "total",
+              "has_more",
+              "next_cursor"
+            ],
+            "properties": {
+              "items": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/BrandSubscription"
+                }
+              },
+              "total": {
+                "type": "integer"
+              },
+              "has_more": {
+                "type": "boolean"
+              },
+              "next_cursor": {
+                "type": "string",
+                "nullable": true
+              }
+            }
+          },
+          "meta": {
+            "type": "object",
+            "required": [
+              "request_id"
+            ],
+            "properties": {
+              "request_id": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "BrandSubscriptionDeleteResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "deleted",
+              "id"
+            ],
+            "properties": {
+              "deleted": {
+                "type": "boolean"
+              },
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          },
+          "meta": {
+            "type": "object",
+            "required": [
+              "request_id"
+            ],
+            "properties": {
+              "request_id": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "BrandPrewarmResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "items",
+              "queued",
+              "already_warm",
+              "invalid",
+              "rate_limited",
+              "unavailable"
+            ],
+            "properties": {
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "domain",
+                    "status"
+                  ],
+                  "properties": {
+                    "domain": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "queued",
+                        "already_warm",
+                        "invalid",
+                        "rate_limited",
+                        "unavailable"
+                      ]
+                    }
+                  }
+                }
+              },
+              "queued": {
+                "type": "integer"
+              },
+              "already_warm": {
+                "type": "integer"
+              },
+              "invalid": {
+                "type": "integer"
+              },
+              "rate_limited": {
+                "type": "integer"
+              },
+              "unavailable": {
+                "type": "integer"
+              }
+            }
+          },
+          "meta": {
+            "type": "object",
+            "required": [
+              "request_id",
+              "credits_used",
+              "daily_limit",
+              "daily_remaining",
+              "duration_ms"
+            ],
+            "properties": {
+              "request_id": {
+                "type": "string"
+              },
+              "credits_used": {
+                "type": "integer",
+                "example": 0
+              },
+              "daily_limit": {
+                "type": "integer",
+                "example": 500
+              },
+              "daily_remaining": {
+                "type": "integer",
+                "example": 499
+              },
+              "duration_ms": {
+                "type": "integer",
+                "example": 14
+              }
+            }
           }
         }
       },
@@ -9639,6 +12744,30 @@
                     "design_md": {
                       "type": "string",
                       "description": "Rendered `DESIGN.md` Markdown spec when `format` is `design_md`."
+                    },
+                    "context_md": {
+                      "type": "string",
+                      "description": "Rendered AI Brand Context Markdown when `format` is `context_md`."
+                    },
+                    "missing_includes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "styleguide",
+                          "kyb",
+                          "screenshot",
+                          "context"
+                        ]
+                      },
+                      "description": "Present only when one or more requested `include` sections could not be produced for this domain."
+                    },
+                    "warnings": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Present only when non-fatal partial-result warnings apply for this domain."
                     },
                     "error": {
                       "type": "object",
@@ -9708,6 +12837,7 @@
           "monitor.changed",
           "batch.completed",
           "crawl.completed",
+          "brand.changed",
           "signals.matched",
           "ai_search.changed",
           "ai_search.completed"
@@ -10802,7 +13932,7 @@
           "country": {
             "type": "string",
             "pattern": "^[A-Z]{2}$",
-            "description": "Optional ISO-3166-1 alpha-2 country code. When omitted, European ccTLDs (.pl, .de, .uk, .fr, .nl, .es, .it, .cz, .se, .at, .ch) route automatically to matching locales and European exits; other domains default to US."
+            "description": "Optional ISO-3166-1 alpha-2 country code. Direct exit locations are US, PL, GB, DE, SG, BR, and IN (live list at `GET /v1/countries`); other country codes fall back to the nearest direct exit region while forwarding locale hints. When omitted, European ccTLDs (.pl, .de, .uk, .fr, .nl, .es, .it, .cz, .se, .at, .ch) route to matching locales and European exits; other domains default to US. Check `meta.country`, `meta.country_mismatch`, and `meta.warnings` for the actual exit country used."
           },
           "webhook_id": {
             "type": "string",
@@ -11313,6 +14443,299 @@
               }
             ],
             "description": "Latest observed values captured on the baseline or most recent check (read-only). `null` while `baseline_status` is `pending` and no snapshot has been captured yet."
+          },
+          "summary": {
+            "readOnly": true,
+            "$ref": "#/components/schemas/MonitorSummary",
+            "description": "Lightweight monitor list summary returned only when `include=summary` is requested on `GET /v1/monitors`."
+          }
+        }
+      },
+      "MonitorSummaryWindow": {
+        "type": "object",
+        "required": [
+          "timezone",
+          "days",
+          "from",
+          "to",
+          "dates"
+        ],
+        "properties": {
+          "timezone": {
+            "type": "string",
+            "example": "Europe/Warsaw"
+          },
+          "days": {
+            "type": "integer",
+            "example": 14
+          },
+          "from": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-12-18"
+          },
+          "to": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-12-31"
+          },
+          "dates": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "All 14 local calendar dates oldest-to-newest (index 0 is `from`, index 13 is `to`)."
+          }
+        }
+      },
+      "MonitorSummaryLastChangeField": {
+        "type": "object",
+        "required": [
+          "at",
+          "kind",
+          "label",
+          "before",
+          "after"
+        ],
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "field"
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "before": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "after": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "more_count": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Additional fields changed in the same event (omitted when 0)."
+          },
+          "truncated": {
+            "type": "boolean",
+            "description": "True when any text value was clipped (omitted when false)."
+          }
+        }
+      },
+      "MonitorSummaryLastChangeMissingField": {
+        "type": "object",
+        "required": [
+          "at",
+          "kind",
+          "label"
+        ],
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "missing_field"
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "more_count": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Additional missing fields in the same event (omitted when 0)."
+          },
+          "truncated": {
+            "type": "boolean",
+            "description": "True when label was clipped (omitted when false)."
+          }
+        }
+      },
+      "MonitorSummaryUpdatedLine": {
+        "type": "object",
+        "required": [
+          "before",
+          "after"
+        ],
+        "properties": {
+          "before": {
+            "type": "string"
+          },
+          "after": {
+            "type": "string"
+          }
+        }
+      },
+      "MonitorSummaryLastChangeContent": {
+        "type": "object",
+        "required": [
+          "at",
+          "kind"
+        ],
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "content"
+            ]
+          },
+          "added": {
+            "type": "string",
+            "description": "First added line or feed item text/title (omitted when none)."
+          },
+          "removed": {
+            "type": "string",
+            "description": "First removed line (omitted when none)."
+          },
+          "updated": {
+            "$ref": "#/components/schemas/MonitorSummaryUpdatedLine",
+            "description": "First updated line before/after pair (omitted when none)."
+          },
+          "item_url": {
+            "type": "string",
+            "description": "Safe http(s) URL of the first added item (omitted when none)."
+          },
+          "added_count": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Total added lines/items (omitted when 0)."
+          },
+          "removed_count": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Total removed lines/items (omitted when 0)."
+          },
+          "updated_count": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Total updated lines/items (omitted when 0)."
+          },
+          "truncated": {
+            "type": "boolean",
+            "description": "True when any line was clipped (omitted when false)."
+          }
+        }
+      },
+      "MonitorSummaryLastChange": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/MonitorSummaryLastChangeField"
+          },
+          {
+            "$ref": "#/components/schemas/MonitorSummaryLastChangeMissingField"
+          },
+          {
+            "$ref": "#/components/schemas/MonitorSummaryLastChangeContent"
+          }
+        ]
+      },
+      "MonitorSummaryFailing": {
+        "type": "object",
+        "required": [
+          "count",
+          "at",
+          "reason_code",
+          "auto_paused"
+        ],
+        "properties": {
+          "count": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "reason_code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "auto_paused": {
+            "type": "boolean"
+          },
+          "more": {
+            "type": "boolean",
+            "description": "True when more than 500 failures occurred since the last successful check (omitted when false)."
+          }
+        }
+      },
+      "MonitorSummaryActivity": {
+        "type": "object",
+        "properties": {
+          "changed": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 13
+            },
+            "description": "Sorted 0-based indexes into `summary_window.dates` (0 is oldest, 13 is today) where at least one change or missing-field event occurred (omitted when empty)."
+          },
+          "failed": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 13
+            },
+            "description": "Sorted 0-based indexes into `summary_window.dates` (0 is oldest, 13 is today) where at least one check failed (omitted when empty)."
+          },
+          "known_since": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Timestamp from which 14-day history is known when incomplete (monitor created within the window or event scan cap reached); omitted when all 14 days are completely known."
+          }
+        }
+      },
+      "MonitorSummary": {
+        "type": "object",
+        "required": [
+          "state",
+          "activity"
+        ],
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "unchanged",
+              "changed",
+              "failing"
+            ],
+            "description": "Distinguishes nothing yet (`pending`) from nothing changed (`unchanged`), `changed`, and `failing`."
+          },
+          "last_change": {
+            "$ref": "#/components/schemas/MonitorSummaryLastChange",
+            "description": "Most recent change or missing-field event, preserved even after 100+ consecutive failures (omitted when none recorded)."
+          },
+          "failing": {
+            "$ref": "#/components/schemas/MonitorSummaryFailing",
+            "description": "Active failure streak strictly newer than `last_checked_at` (omitted when not currently failing)."
+          },
+          "activity": {
+            "$ref": "#/components/schemas/MonitorSummaryActivity"
           }
         }
       },
@@ -11338,6 +14761,11 @@
               "string",
               "null"
             ]
+          },
+          "summary_window": {
+            "readOnly": true,
+            "$ref": "#/components/schemas/MonitorSummaryWindow",
+            "description": "Returned only when `include=summary` is requested on `GET /v1/monitors`."
           }
         }
       },
@@ -11511,6 +14939,30 @@
           "alert": {
             "type": "boolean",
             "description": "True when this part's change matched the monitor's `when` rule and triggered alerting."
+          },
+          "evidence_before": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 320,
+            "description": "Optional verbatim Markdown quote anchoring `before` in its plan/table context."
+          },
+          "evidence_after": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 320,
+            "description": "Optional verbatim Markdown quote anchoring `after` in its plan/table context."
+          },
+          "section": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 140,
+            "description": "Optional heading path locating the watched field on the page (for example `Pricing > Plus`)."
           }
         }
       },
@@ -12455,6 +15907,20 @@
               "string",
               "null"
             ]
+          },
+          "evidence": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Optional verbatim Markdown source quote (up to 320 chars) confirming where this observed value appears on the page."
+          },
+          "section": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Optional enclosing Markdown heading path (e.g. `\"Pricing > Plus\"`) for this observed value."
           }
         }
       },
@@ -12942,7 +16408,7 @@
           "country": {
             "type": "string",
             "pattern": "^[A-Z]{2}$",
-            "description": "Optional ISO-3166-1 alpha-2 country code. When omitted, European ccTLDs (.pl, .de, .uk, .fr, .nl, .es, .it, .cz, .se, .at, .ch) route automatically to matching locales and European exits; other domains default to US."
+            "description": "Optional ISO-3166-1 alpha-2 country code. Direct exit locations are US, PL, GB, DE, SG, BR, and IN (live list at `GET /v1/countries`); other country codes fall back to the nearest direct exit region while forwarding locale hints. When omitted, European ccTLDs (.pl, .de, .uk, .fr, .nl, .es, .it, .cz, .se, .at, .ch) route to matching locales and European exits; other domains default to US. Check `meta.country`, `meta.country_mismatch`, and `meta.warnings` for the actual exit country used."
           },
           "proxy": {
             "type": "string",
@@ -13539,7 +17005,7 @@
           "country": {
             "type": "string",
             "pattern": "^[A-Z]{2}$",
-            "description": "Optional ISO-3166-1 alpha-2 country code. When omitted, European ccTLDs (.pl, .de, .uk, .fr, .nl, .es, .it, .cz, .se, .at, .ch) route automatically to matching locales and European exits; other domains default to US."
+            "description": "Optional ISO-3166-1 alpha-2 country code. Direct exit locations are US, PL, GB, DE, SG, BR, and IN (live list at `GET /v1/countries`); other country codes fall back to the nearest direct exit region while forwarding locale hints. When omitted, European ccTLDs (.pl, .de, .uk, .fr, .nl, .es, .it, .cz, .se, .at, .ch) route to matching locales and European exits; other domains default to US. Check `meta.country`, `meta.country_mismatch`, and `meta.warnings` for the actual exit country used."
           },
           "proxy": {
             "type": "string",
@@ -14181,7 +17647,7 @@
               "ok",
               "failed"
             ],
-            "description": "`ok` when the call returned usable content; `failed` when it did not (see `error`). Its cost is on its usage entry: a page the site answered (including 404/410 or empty) costs 1 credit, while blocked pages (401/403/429 or challenge) and calls the site never answered are free."
+            "description": "`ok` when the call returned usable content; `failed` when it did not (see `error`). Its cost is on its usage entry: a page the site answered (including 404/410, and empty pages on `/v1/scrape`) costs 1 credit, while blocked pages (401/403/429 or challenge), empty results in batches, crawls and monitors, and calls the site never answered are free."
           },
           "target": {
             "type": [
@@ -14296,6 +17762,40 @@
               "string",
               "null"
             ]
+          }
+        }
+      },
+      "CountriesResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "native_countries",
+          "request_country_url",
+          "request_country_param",
+          "contact_email"
+        ],
+        "properties": {
+          "native_countries": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Z]{2}$"
+            },
+            "description": "ISO-3166-1 alpha-2 country codes backed by direct datacenter exit pools."
+          },
+          "request_country_url": {
+            "type": "string",
+            "format": "uri",
+            "description": "Base console URL for requesting an additional direct exit country."
+          },
+          "request_country_param": {
+            "type": "string",
+            "description": "Query parameter name used to preselect the requested country code."
+          },
+          "contact_email": {
+            "type": "string",
+            "format": "email",
+            "description": "Team contact email for country exit requests."
           }
         }
       },
