@@ -126,3 +126,35 @@ func TestWaitForProfileHonorsContextCancel(t *testing.T) {
 		t.Fatalf("err = %v, want context.DeadlineExceeded", err)
 	}
 }
+
+func TestCreateProfileAndWaitPreservesSecretOnTimeout(t *testing.T) {
+	t.Parallel()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost && r.URL.Path == "/v1/brands/profiles" {
+			w.WriteHeader(http.StatusAccepted)
+			_, _ = w.Write([]byte(`{"id":"prof_timeout","status":"queued","completeness":"pending","store_domain":"gainflow.ai","store_url":"https://gainflow.ai/","zdr":false,"progress":{"total":1,"completed":0,"failed":0},"credits":{"per_page":150,"total_charged":0,"refunded_pages":0},"store_profile":null,"pages":[],"created_at":"2027-01-01T12:00:00Z","updated_at":"2027-01-01T12:00:00Z","completed_at":null,"webhook_secret":"whsec_survives_timeout"}`))
+			return
+		}
+		w.Header().Set("Retry-After", "3")
+		_, _ = w.Write([]byte(`{"id":"prof_timeout","status":"running","completeness":"pending","store_domain":"gainflow.ai","store_url":"https://gainflow.ai/","zdr":false,"progress":{"total":1,"completed":0,"failed":0},"credits":{"per_page":150,"total_charged":0,"refunded_pages":0},"store_profile":null,"pages":[],"created_at":"2027-01-01T12:00:00Z","updated_at":"2027-01-01T12:00:00Z","completed_at":null}`))
+	}))
+	defer srv.Close()
+
+	gf, err := NewClient(WithAPIKey("gf_live_test"), WithBaseURL(srv.URL), WithMaxRetries(0))
+	if err != nil {
+		t.Fatalf("NewClient: %v", err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 40*time.Millisecond)
+	defer cancel()
+
+	created, err := gf.Brands.CreateProfileAndWait(ctx, &CreateStoreBrandProfileRequest{
+		Pages:   []StoreBrandProfilePageInput{{URL: "https://gainflow.ai/"}},
+		Webhook: &JobWebhook{URL: "https://example.com/hooks/brand-profile"},
+	}, &StoreBrandProfileWaitOptions{PollInterval: 200 * time.Millisecond})
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("err = %v, want context.DeadlineExceeded", err)
+	}
+	if created == nil || created.ID != "prof_timeout" || created.WebhookSecret != "whsec_survives_timeout" {
+		t.Fatalf("created = %+v, want prof_timeout with preserved WebhookSecret", created)
+	}
+}

@@ -239,6 +239,9 @@ func (s *BrandsService) WaitForProfile(ctx context.Context, profileID string, wa
 // CreateProfileAndWait creates a multi-page store brand profile and polls it
 // until it reaches a terminal state. If an inline Webhook was requested, the
 // one-time WebhookSecret from creation is preserved on the final response.
+// If waiting fails or ctx expires after the profile was created, the initial
+// created profile (carrying ID and any one-time WebhookSecret) is returned
+// alongside the error so callers can still verify webhooks or resume waiting.
 func (s *BrandsService) CreateProfileAndWait(ctx context.Context, req *CreateStoreBrandProfileRequest, waitOpts *StoreBrandProfileWaitOptions, opts ...RequestOption) (*StoreBrandProfileResponse, error) {
 	created, err := s.CreateProfile(ctx, req, opts...)
 	if err != nil {
@@ -255,11 +258,11 @@ func (s *BrandsService) CreateProfileAndWait(ctx context.Context, req *CreateSto
 		initialDelay = waitOpts.PollInterval
 	}
 	if err := s.c.sleep(ctx, initialDelay); err != nil {
-		return nil, err
+		return created, err
 	}
 	done, err := s.WaitForProfile(ctx, created.ID, waitOpts, opts...)
 	if err != nil {
-		return nil, err
+		return created, err
 	}
 	if created.WebhookSecret != "" && done.WebhookSecret == "" {
 		done.WebhookSecret = created.WebhookSecret
