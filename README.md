@@ -146,7 +146,9 @@ gf.Brands.ListSubscriptions(ctx, nil)
 gf.Brands.Unsubscribe(ctx, subscriptionID)
 gainflow.LogoURL("stripe.com", &gainflow.LogoOptions{Size: 128, Format: "png"})
 gainflow.ScreenshotURL("linear.app", "gf_pub_...") // homepage image, after a lookup with IncludeScreenshot
-gf.Brands.CreateProfile(ctx, &gainflow.CreateStoreBrandProfileRequest{StoreURL: "https://gainflow.ai", Pages: []gainflow.StoreBrandProfilePageInput{{URL: "https://gainflow.ai/", Label: "homepage"}, {URL: "https://gainflow.ai/pricing", Label: "pricing"}}})
+gf.Brands.CreateProfile(ctx, &gainflow.CreateStoreBrandProfileRequest{StoreURL: "https://gainflow.ai", Pages: []gainflow.StoreBrandProfilePageInput{{URL: "https://gainflow.ai/", Label: "homepage"}, {URL: "https://gainflow.ai/pricing", Label: "pricing"}}, Webhook: &gainflow.JobWebhook{URL: "https://yourapp.com/webhooks/gainflow"}})
+gf.Brands.CreateProfileAndWait(ctx, &gainflow.CreateStoreBrandProfileRequest{Pages: []gainflow.StoreBrandProfilePageInput{{URL: "https://gainflow.ai/", Label: "homepage"}}}, nil) // conditional ETag/304 polling with Retry-After
+gf.Brands.WaitForProfile(ctx, profileID, nil)
 gf.Brands.ListProfiles(ctx, nil)
 gf.Brands.GetProfile(ctx, profileID, nil)
 gf.Brands.GetProfileDesignMD(ctx, profileID, nil)

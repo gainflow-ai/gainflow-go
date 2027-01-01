@@ -140,6 +140,94 @@ func (c *Client) sendWithContentType(ctx context.Context, method, path, accept s
 	}
 }
 
+type conditionalResponse struct {
+	NotModified   bool
+	Data          []byte
+	ETag          string
+	RetryAfter    time.Duration
+	HasRetryAfter bool
+}
+
+// sendConditional performs a GET request with optional If-None-Match so polling
+// loops can short-circuit unchanged state via HTTP 304 Not Modified while
+// respecting server Retry-After hints and transient retries.
+func (c *Client) sendConditional(ctx context.Context, path, ifNoneMatch string, opts []RequestOption) (*conditionalResponse, error) {
+	var rc requestConfig
+	for _, opt := range opts {
+		opt(&rc)
+	}
+	if ifNoneMatch != "" {
+		if rc.headers == nil {
+			rc.headers = http.Header{}
+		}
+		rc.headers.Set("If-None-Match", ifNoneMatch)
+	}
+	if !strings.HasPrefix(path, "/") {
+		path = "/" + path
+	}
+	target := c.baseURL + path
+
+	for attempt := 0; ; attempt++ {
+		req, err := c.newRequest(ctx, http.MethodGet, target, acceptJSON, nil, &rc)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.httpClient.Do(req)
+		if err != nil {
+			if ctx.Err() != nil {
+				return nil, ctx.Err()
+			}
+			if attempt < c.maxRetries {
+				if serr := c.sleep(ctx, backoff(250*time.Millisecond, attempt)); serr != nil {
+					return nil, serr
+				}
+				continue
+			}
+			return nil, fmt.Errorf("gainflow: GET %s: %w", path, err)
+		}
+
+		retryAfter, hasRetryAfter := parseRetryAfter(resp.Header.Get("Retry-After"))
+		if isRetryable(resp.StatusCode) && attempt < c.maxRetries {
+			drain(resp.Body)
+			wait := backoff(300*time.Millisecond, attempt)
+			if hasRetryAfter {
+				wait = retryAfter
+			}
+			if serr := c.sleep(ctx, wait); serr != nil {
+				return nil, serr
+			}
+			continue
+		}
+
+		etag := strings.TrimSpace(resp.Header.Get("ETag"))
+		if resp.StatusCode == http.StatusNotModified {
+			drain(resp.Body)
+			return &conditionalResponse{
+				NotModified:   true,
+				ETag:          etag,
+				RetryAfter:    retryAfter,
+				HasRetryAfter: hasRetryAfter,
+			}, nil
+		}
+		if resp.StatusCode >= 200 && resp.StatusCode < 300 {
+			data, err := io.ReadAll(resp.Body)
+			_ = resp.Body.Close()
+			if err != nil {
+				return nil, fmt.Errorf("gainflow: read GET %s: %w", path, err)
+			}
+			return &conditionalResponse{
+				Data:          data,
+				ETag:          etag,
+				RetryAfter:    retryAfter,
+				HasRetryAfter: hasRetryAfter,
+			}, nil
+		}
+		data, _ := io.ReadAll(io.LimitReader(resp.Body, maxErrorBody))
+		_ = resp.Body.Close()
+		return nil, newError(resp, data, retryAfter, hasRetryAfter)
+	}
+}
+
 func (c *Client) newRequest(ctx context.Context, method, target, accept string, payload []byte, rc *requestConfig) (*http.Request, error) {
 	var body io.Reader
 	if payload != nil {

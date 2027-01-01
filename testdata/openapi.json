@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Gainflow API",
-    "version": "3.3.0",
+    "version": "3.4.0",
     "description": "Live web data delivered to builders and AI agents. All public REST endpoints use snake_case JSON, RFC 9457 application/problem+json errors, opaque cursor pagination, and IETF RateLimit headers. Scrape defaults to a 24-hour demand-driven cache (max_age_sec: 86400), search to 15 minutes (900), and brand lookup to 90 days (7776000; 86400 with kyb; up to 180 days / 15552000; pass max_age_sec: 0 or refresh: true for a fresh live fetch). Hosted Logo CDN: https://img.gainflow.ai/{domain}. Remote MCP server endpoint: https://mcp.gainflow.ai/mcp (OAuth 2.1 via WorkOS AuthKit or Bearer gf_live_*).\n"
   },
   "servers": [
@@ -3050,6 +3050,20 @@
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/XRequestId"
+              },
+              "Location": {
+                "description": "Status polling URI for the queued store brand profile.",
+                "schema": {
+                  "type": "string",
+                  "example": "/v1/brands/profiles/019a0000-0000-7000-8000-000000000051"
+                }
+              },
+              "Retry-After": {
+                "description": "Recommended delay in seconds before the first status poll.",
+                "schema": {
+                  "type": "integer",
+                  "example": 3
+                }
               }
             },
             "content": {
@@ -3252,6 +3266,14 @@
             "schema": {
               "type": "boolean"
             }
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "description": "Weak ETag from a prior poll. Returns 304 Not Modified without reloading page JSON when unchanged.",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -3260,6 +3282,19 @@
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/XRequestId"
+              },
+              "ETag": {
+                "description": "Weak state ETag for conditional polling via If-None-Match.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "Present while status is queued, running, or synthesizing; recommended seconds before next poll.",
+                "schema": {
+                  "type": "integer",
+                  "example": 3
+                }
               }
             },
             "content": {
@@ -3323,6 +3358,22 @@
               }
             }
           },
+          "304": {
+            "description": "Profile state unchanged since If-None-Match ETag",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "example": 3
+                }
+              }
+            }
+          },
           "400": {
             "$ref": "#/components/responses/BadRequestProblem"
           },
@@ -3331,6 +3382,9 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFoundProblem"
+          },
+          "409": {
+            "$ref": "#/components/responses/ConflictProblem"
           },
           "503": {
             "$ref": "#/components/responses/ServiceUnavailableProblem"
@@ -12853,6 +12907,7 @@
           "batch.completed",
           "crawl.completed",
           "brand.changed",
+          "brand_profile.completed",
           "signals.matched",
           "ai_search.changed",
           "ai_search.completed"
@@ -12961,6 +13016,7 @@
           "signals.matched",
           "ai_search.changed",
           "ai_search.completed",
+          "brand_profile.completed",
           "credits.low",
           "credits.depleted",
           "payment.failed",
@@ -14892,7 +14948,7 @@
               "object",
               "null"
             ],
-            "description": "Details of what changed. For monitors with `parts`, feeds, or rule checks: `summary` (human-readable change summary), `matched_parts` (keys of the watched parts or structured fields that satisfied a deterministic rule), and, for watched parts, `changed_parts` (`[{ key, label, before, after }]`). For `text`/`semantic` monitors: `added_count`, `removed_count`, `added_sample` (new lines), `removed_sample` (previous lines), and optionally `headline_change` (`{ before, after }`, present only when the page's main hero headline changed). On job-board index pages, `text`/`semantic` monitors emit `mode: \"jobs\"`, `open_role_count_before`, `open_role_count_after`, `added_items`, `removed_items`, `updated_items` (`[{ title, previous_title?, location?, previous_location?, department?, url? }]`), and the typed `entity_change` object alongside `fields.open_roles` and `fields.open_role_count`. For `json`/`structured` monitors: `changed_keys` and `changes` (`[{ key, before, after }]`). For `baseline` events: `status_code`, `deduplicated`, and `snapshot_preview`. For `error` events: `error`, `status_code`, and `outcome`."
+            "description": "Details of what changed. For monitors with `parts`, feeds, or rule checks: `summary` (human-readable change summary), `matched_parts` (keys of the watched parts or structured fields that satisfied a deterministic rule), and, for watched parts, `changed_parts` (`[{ key, label, before, after }]`). For `text`/`semantic` monitors: `added_count`, `removed_count`, `added_sample` (new lines), `removed_sample` (previous lines), and optionally `headline_change` (`{ before, after }`, present only when the page's main hero headline changed). On job-board index pages, `text`/`semantic` monitors emit `mode: \"jobs\"`, `open_role_count_before`, `open_role_count_after`, `added_items`, `removed_items`, `updated_items` (`[{ title, previous_title?, location?, previous_location?, department?, url? }]`), and the typed `entity_change` object alongside `fields.open_roles` and `fields.open_role_count`. On search-result and classifieds listing pages (`recipe_id: \"listings\"`), `text`/`semantic` monitors emit `mode: \"listings\"`, `listing_count_before`, `listing_count_after`, `added_items`, `removed_items`, `updated_items` (`[{ title, price?, price_num?, currency?, previous_price?, previous_price_num?, location?, details?, url?, item_key? }]`), optional `anti_flood_capped`/`anti_flood_reseeded`/`anti_flood_reason`, and the typed `entity_change` object alongside `fields.listings` and `fields.listing_count`, deduplicated against durable per-monitor seen-item state (`monitor_seen_items`). For `json`/`structured` monitors: `changed_keys` and `changes` (`[{ key, before, after }]`). For `baseline` events: `status_code`, `deduplicated`, and `snapshot_preview`. For `error` events: `error`, `status_code`, and `outcome`."
           },
           "changed": {
             "type": "array",
@@ -14900,14 +14956,14 @@
             "items": {
               "type": "string"
             },
-            "description": "Keys of the watched parts or auto-extracted job-board fields (`open_roles`, `open_role_count`) that changed. Empty for other whole-page monitors without parts."
+            "description": "Keys of the watched parts or auto-extracted list fields (`open_roles`, `open_role_count`, `listings`, `listing_count`) that changed. Empty for other whole-page monitors without parts."
           },
           "fields": {
             "type": "object",
             "additionalProperties": {
               "$ref": "#/components/schemas/MonitorField"
             },
-            "description": "Structured before/after snapshot of every watched part (or `open_roles` / `open_role_count` on job-board index monitors), keyed by field key. Empty for other whole-page monitors without parts."
+            "description": "Structured before/after snapshot of every watched part (or `open_roles` / `open_role_count` on job-board index monitors and `listings` / `listing_count` on listing monitors), keyed by field key. Empty for other whole-page monitors without parts."
           },
           "created_at": {
             "type": "string",
@@ -18716,6 +18772,49 @@
           "zdr": {
             "type": "boolean",
             "default": false
+          },
+          "webhook_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Existing account webhook ID subscribed to `brand_profile.completed`."
+          },
+          "webhook": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "url"
+            ],
+            "description": "Inline per-profile HTTPS webhook; Gainflow returns a one-time HMAC signing `webhook_secret` in the 202 response.",
+            "properties": {
+              "url": {
+                "type": "string",
+                "format": "uri",
+                "maxLength": 1024
+              },
+              "events": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 1,
+                "default": [
+                  "brand_profile.completed"
+                ],
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "brand_profile.completed"
+                  ]
+                }
+              }
+            }
+          },
+          "destination_ids": {
+            "type": "array",
+            "maxItems": 5,
+            "description": "Up to 5 active destination IDs (webhooks, Slack, Telegram) notified when the profile finishes.",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         }
       },
@@ -18822,6 +18921,10 @@
               "type": "object",
               "additionalProperties": true
             }
+          },
+          "webhook_secret": {
+            "type": "string",
+            "description": "One-time `whsec_*` HMAC-SHA256 signing secret returned only when an inline `webhook` object was supplied on POST."
           },
           "created_at": {
             "type": "string",

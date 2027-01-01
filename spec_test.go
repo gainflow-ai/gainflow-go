@@ -237,6 +237,7 @@ var specTypes = []struct {
 	{MonitorBatchItemResult{}, "MonitorBatchItemResult"},
 	{CreateMonitorsBatchResponse{}, "CreateMonitorsBatchResponse"},
 	{CreateStoreBrandProfileRequest{}, "CreateStoreBrandProfileRequest"},
+	{JobWebhook{}, "CreateStoreBrandProfileRequest/properties/webhook"},
 	{StoreBrandProfileResponse{}, "StoreBrandProfileResponse"},
 	{StoreBrandProfileProgress{}, "StoreBrandProfileResponse/properties/progress"},
 	{StoreBrandProfileCredits{}, "StoreBrandProfileResponse/properties/credits"},
@@ -506,7 +507,7 @@ func TestTypesMatchOpenAPI(t *testing.T) {
 	t.Run("webhook events", func(t *testing.T) {
 		got := []any{
 			string(EventMonitorChanged), string(EventBatchCompleted), string(EventCrawlCompleted),
-			string(EventBrandChanged), string(EventSignalsMatched), string(EventAISearchChanged), string(EventAISearchCompleted),
+			string(EventBrandChanged), string(EventBrandProfileCompleted), string(EventSignalsMatched), string(EventAISearchChanged), string(EventAISearchCompleted),
 		}
 		if want := doc.lookup(t, "WebhookEventType").Enum; !reflect.DeepEqual(got, want) {
 			t.Errorf("WebhookEventType constants are %v, the spec has %v", got, want)

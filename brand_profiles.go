@@ -2,7 +2,9 @@ package gainflow
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 	"strings"
@@ -24,6 +26,12 @@ type CreateStoreBrandProfileRequest struct {
 	Pages    []StoreBrandProfilePageInput `json:"pages"`
 	Country  string                       `json:"country,omitempty"`
 	ZDR      bool                         `json:"zdr,omitempty"`
+	// WebhookID receives brand_profile.completed when the profile finishes.
+	WebhookID string `json:"webhook_id,omitempty"`
+	// Webhook creates an ephemeral per-job webhook and returns a one-time WebhookSecret.
+	Webhook *JobWebhook `json:"webhook,omitempty"`
+	// DestinationIDs attaches existing webhook, Slack or Telegram destinations.
+	DestinationIDs []string `json:"destination_ids,omitempty"`
 }
 
 // StoreBrandProfileProgress tracks page completion inside a brand profile.
@@ -43,19 +51,20 @@ type StoreBrandProfileCredits struct {
 // StoreBrandProfileResponse is the status, merged brand tokens and grounded
 // per-page layouts of a multi-page store brand profile.
 type StoreBrandProfileResponse struct {
-	ID           string                    `json:"id"`
-	Status       string                    `json:"status"`
-	Completeness string                    `json:"completeness"`
-	StoreDomain  string                    `json:"store_domain"`
-	StoreURL     string                    `json:"store_url"`
-	ZDR          bool                      `json:"zdr"`
-	Progress     StoreBrandProfileProgress `json:"progress"`
-	Credits      StoreBrandProfileCredits  `json:"credits"`
-	StoreProfile map[string]any            `json:"store_profile"`
-	Pages        []map[string]any          `json:"pages"`
-	CreatedAt    time.Time                 `json:"created_at"`
-	UpdatedAt    time.Time                 `json:"updated_at"`
-	CompletedAt  *time.Time                `json:"completed_at"`
+	ID            string                    `json:"id"`
+	Status        string                    `json:"status"`
+	Completeness  string                    `json:"completeness"`
+	StoreDomain   string                    `json:"store_domain"`
+	StoreURL      string                    `json:"store_url"`
+	ZDR           bool                      `json:"zdr"`
+	Progress      StoreBrandProfileProgress `json:"progress"`
+	Credits       StoreBrandProfileCredits  `json:"credits"`
+	StoreProfile  map[string]any            `json:"store_profile"`
+	Pages         []map[string]any          `json:"pages"`
+	CreatedAt     time.Time                 `json:"created_at"`
+	UpdatedAt     time.Time                 `json:"updated_at"`
+	CompletedAt   *time.Time                `json:"completed_at"`
+	WebhookSecret string                    `json:"webhook_secret,omitempty"`
 }
 
 // StoreBrandProfileListResponse is a page of multi-page store brand profiles.
@@ -140,6 +149,125 @@ func (s *BrandsService) GetProfileDesignMD(ctx context.Context, profileID string
 	}
 	path := withQuery("/v1/brands/profiles/"+pathEscape(profileID), params.query("design_md"))
 	return s.c.doText(ctx, http.MethodGet, path, opts)
+}
+
+// StoreBrandProfileWaitOptions controls [BrandsService.WaitForProfile] and
+// [BrandsService.CreateProfileAndWait].
+type StoreBrandProfileWaitOptions struct {
+	// PollInterval is the fallback delay between polls when the server omits
+	// Retry-After (default 3s).
+	PollInterval time.Duration
+	// Sections optionally narrows the returned profile payload.
+	Sections []string
+	// Consume deletes a finished Zero Data Retention profile after reading.
+	Consume bool
+	// OnProgress is invoked whenever a poll returns an updated profile snapshot.
+	OnProgress func(*StoreBrandProfileResponse)
+}
+
+// IsBrandProfileTerminal reports whether status is a final store brand profile
+// state ("completed", "failed" or "canceled").
+func IsBrandProfileTerminal(status string) bool {
+	switch status {
+	case "completed", "failed", "canceled":
+		return true
+	default:
+		return false
+	}
+}
+
+// WaitForProfile polls a store brand profile until it reaches a terminal state
+// ("completed", "failed" or "canceled"), using If-None-Match (HTTP 304) and
+// server Retry-After hints to minimize latency and bandwidth. Bound total wait
+// time with a context deadline (for example context.WithTimeout).
+func (s *BrandsService) WaitForProfile(ctx context.Context, profileID string, waitOpts *StoreBrandProfileWaitOptions, opts ...RequestOption) (*StoreBrandProfileResponse, error) {
+	if err := requireID("profile", profileID); err != nil {
+		return nil, err
+	}
+	fallbackInterval := 3 * time.Second
+	var getParams *StoreBrandProfileGetParams
+	var onProgress func(*StoreBrandProfileResponse)
+	if waitOpts != nil {
+		if waitOpts.PollInterval > 0 {
+			fallbackInterval = waitOpts.PollInterval
+		}
+		if len(waitOpts.Sections) > 0 || waitOpts.Consume {
+			getParams = &StoreBrandProfileGetParams{
+				Sections: waitOpts.Sections,
+				Consume:  waitOpts.Consume,
+			}
+		}
+		onProgress = waitOpts.OnProgress
+	}
+
+	path := withQuery("/v1/brands/profiles/"+pathEscape(profileID), getParams.query(""))
+	var etag string
+
+	for {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		res, err := s.c.sendConditional(ctx, path, etag, opts)
+		if err != nil {
+			return nil, err
+		}
+		if res.ETag != "" {
+			etag = res.ETag
+		}
+		if !res.NotModified {
+			var out StoreBrandProfileResponse
+			if err := json.Unmarshal(res.Data, &out); err != nil {
+				return nil, fmt.Errorf("gainflow: decode GET %s: %w", path, err)
+			}
+			if onProgress != nil {
+				onProgress(&out)
+			}
+			if IsBrandProfileTerminal(out.Status) {
+				return &out, nil
+			}
+		}
+		delay := fallbackInterval
+		if res.HasRetryAfter && res.RetryAfter > 0 {
+			delay = res.RetryAfter
+		}
+		if err := s.c.sleep(ctx, delay); err != nil {
+			return nil, err
+		}
+	}
+}
+
+// CreateProfileAndWait creates a multi-page store brand profile and polls it
+// until it reaches a terminal state. If an inline Webhook was requested, the
+// one-time WebhookSecret from creation is preserved on the final response.
+// If waiting fails or ctx expires after the profile was created, the initial
+// created profile (carrying ID and any one-time WebhookSecret) is returned
+// alongside the error so callers can still verify webhooks or resume waiting.
+func (s *BrandsService) CreateProfileAndWait(ctx context.Context, req *CreateStoreBrandProfileRequest, waitOpts *StoreBrandProfileWaitOptions, opts ...RequestOption) (*StoreBrandProfileResponse, error) {
+	created, err := s.CreateProfile(ctx, req, opts...)
+	if err != nil {
+		return nil, err
+	}
+	if waitOpts != nil && waitOpts.OnProgress != nil {
+		waitOpts.OnProgress(created)
+	}
+	if IsBrandProfileTerminal(created.Status) {
+		return created, nil
+	}
+	initialDelay := 3 * time.Second
+	if waitOpts != nil && waitOpts.PollInterval > 0 {
+		initialDelay = waitOpts.PollInterval
+	}
+	if err := s.c.sleep(ctx, initialDelay); err != nil {
+		return created, err
+	}
+	done, err := s.WaitForProfile(ctx, created.ID, waitOpts, opts...)
+	if err != nil {
+		return created, err
+	}
+	if created.WebhookSecret != "" && done.WebhookSecret == "" {
+		done.WebhookSecret = created.WebhookSecret
+	}
+	return done, nil
 }
 
 // CancelProfile stops a queued or running multi-page store brand profile.
