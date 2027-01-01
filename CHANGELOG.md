@@ -4,6 +4,11 @@ All notable changes to this module are listed here. The module follows
 [Semantic Versioning](https://semver.org); until 1.0 a minor version may change
 the API.
 
+## v0.8.3 - 2027-01-01
+
+- Corrects the brand lookup price in the README: 5 credits with the KYB audit included.
+  The 10 credits named in v0.8.2 are out of date. Nothing in the API of the module changed.
+
 ## v0.8.2 - 2027-01-01
 
 - The README states the current price of a brand lookup: 10 credits with the KYB audit
