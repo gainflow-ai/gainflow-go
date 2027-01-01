@@ -4,6 +4,11 @@ All notable changes to this module are listed here. The module follows
 [Semantic Versioning](https://semver.org); until 1.0 a minor version may change
 the API.
 
+## v0.8.2 - 2027-01-01
+
+- The README states the current price of a brand lookup: 10 credits with the KYB audit
+  included (5 before 2027-01-01). Nothing in the API of the module changed.
+
 ## v0.8.1 - 2026-12-31
 
 - Default HTTP client timeout raised from 65 s to 80 s to cover the new 60,000 ms
