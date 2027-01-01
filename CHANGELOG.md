@@ -4,6 +4,14 @@ All notable changes to this module are listed here. The module follows
 [Semantic Versioning](https://semver.org); until 1.0 a minor version may change
 the API.
 
+## v0.9.1 - 2027-01-01
+
+- `OCR` sets how PDFs are read on `CreateCrawlRequest`, `CreateBatchRequest`,
+  `CreateMonitorRequest`, `UpdateMonitorRequest` and `SearchScrapeOptions`, as it does on
+  `ScrapeRequest`. `Monitor.OCR` returns it.
+- `SearchMeta.CreditsBreakdown` shows what reading result PDFs cost.
+- Refreshed vendored OpenAPI spec (`testdata/openapi.json`).
+
 ## v0.9.0 - 2027-01-01
 
 - Brands by other identifiers: `Brands.ByTicker`, `Brands.ByISIN` and `Brands.ByCrypto`,

@@ -33,6 +33,8 @@ type CreateCrawlRequest struct {
 	Parse                 map[string]string `json:"parse,omitempty"`
 	Country               string            `json:"country,omitempty"`
 	MaxAgeSec             *int              `json:"max_age_sec,omitempty"`
+	// OCR is how PDFs are read, as in ScrapeRequest.OCR.
+	OCR string `json:"ocr,omitempty"`
 	// ZDR skips caching and result retention (Scale and Enterprise plans).
 	ZDR bool `json:"zdr,omitempty"`
 	// WebhookID receives crawl.completed.
@@ -150,6 +152,8 @@ type CreateBatchRequest struct {
 	Country           string            `json:"country,omitempty"`
 	MaxAgeSec         *int              `json:"max_age_sec,omitempty"`
 	ZDR               bool              `json:"zdr,omitempty"`
+	// OCR is how PDFs are read, as in ScrapeRequest.OCR.
+	OCR string `json:"ocr,omitempty"`
 	// WebhookID receives batch.completed.
 	WebhookID      string      `json:"webhook_id,omitempty"`
 	Webhook        *JobWebhook `json:"webhook,omitempty"`

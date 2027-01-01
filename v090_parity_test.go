@@ -342,3 +342,41 @@ func TestMonitorListSummary(t *testing.T) {
 		t.Errorf("pending summary %+v", s)
 	}
 }
+
+func TestOCRModeOnEveryRead(t *testing.T) {
+	c, reqs, _ := fakeAPI(t, func(w http.ResponseWriter, r *http.Request, _ int) {
+		if r.URL.Path == "/v1/search" {
+			writeJSON(w, 200, `{"data":{"query":"q","results":[]},"meta":{"request_id":"r","fetched_at":"2027-01-01T18:00:00Z","credits_used":9,"credits_breakdown":{"base":3,"pdf_pages":2,"ocr":4}}}`)
+			return
+		}
+		writeJSON(w, 200, `{"id":"x","ocr":"enhanced","created_at":"2027-01-01T18:00:00Z","next_run_at":"2027-01-01T18:00:00Z"}`)
+	})
+	ctx := context.Background()
+	const url = "https://gainflow.ai/report.pdf"
+	found, err := c.Search(ctx, &SearchRequest{Query: "q", ScrapeOptions: &SearchScrapeOptions{OCR: "off"}})
+	if err != nil || found.Meta.CreditsBreakdown == nil || found.Meta.CreditsBreakdown.OCR != 4 || found.Meta.CreditsBreakdown.PDFPages != 2 {
+		t.Fatalf("search meta %+v %v", found, err)
+	}
+	if _, err := c.Crawls.Create(ctx, &CreateCrawlRequest{URL: url, OCR: "force"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Batches.Create(ctx, &CreateBatchRequest{URLs: []string{url}, OCR: "auto"}); err != nil {
+		t.Fatal(err)
+	}
+	mon, err := c.Monitors.Create(ctx, &CreateMonitorRequest{URL: url, OCR: "enhanced"})
+	if err != nil || mon.OCR != "enhanced" {
+		t.Fatalf("monitor %+v %v", mon, err)
+	}
+	if _, err := c.Monitors.Update(ctx, "x", &UpdateMonitorRequest{OCR: "off"}); err != nil {
+		t.Fatal(err)
+	}
+	for i, want := range []string{
+		`{"query":"q","scrape_options":{"ocr":"off"}}`,
+		`{"url":"` + url + `","ocr":"force"}`,
+		`{"urls":["` + url + `"],"ocr":"auto"}`,
+		`{"url":"` + url + `","ocr":"enhanced"}`,
+		`{"ocr":"off"}`,
+	} {
+		assertJSON(t, (*reqs)[i].body, want)
+	}
+}

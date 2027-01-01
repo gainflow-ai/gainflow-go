@@ -75,6 +75,8 @@ type CreateMonitorRequest struct {
 	AlertMessage         *MonitorAlertMessage   `json:"alert_message,omitempty"`
 	AlertCadence         string                 `json:"alert_cadence,omitempty"`
 	Country              string                 `json:"country,omitempty"`
+	// OCR is how a watched PDF is read, as in ScrapeRequest.OCR.
+	OCR string `json:"ocr,omitempty"`
 	// WebhookID receives monitor.changed events.
 	WebhookID string `json:"webhook_id,omitempty"`
 	// DestinationIDs are e-mail, Slack, Telegram or webhook destinations.
@@ -113,6 +115,8 @@ type UpdateMonitorRequest struct {
 	SourceType string `json:"source_type,omitempty"`
 	// RecipeID names the recipe the monitor came from; ClearRecipe removes it.
 	RecipeID string `json:"recipe_id,omitempty"`
+	// OCR is how a watched PDF is read, as in ScrapeRequest.OCR.
+	OCR string `json:"ocr,omitempty"`
 
 	ClearName          bool `json:"-"`
 	ClearPrompt        bool `json:"-"`
@@ -196,6 +200,8 @@ type Monitor struct {
 	Proxy ProxyMode `json:"proxy,omitempty"`
 	// Summary is the last change, failures and activity of the last 14 days.
 	Summary *MonitorSummary `json:"summary,omitempty"`
+	// OCR is how a watched PDF is read: "auto", "enhanced", "force" or "off".
+	OCR string `json:"ocr,omitempty"`
 }
 
 // MonitorEvent is one check of a monitor: its first copy, a change, a missing

@@ -9634,7 +9634,7 @@
           "scrape_options": {
             "type": "object",
             "additionalProperties": false,
-            "description": "Optional inline scrape of top 5 search results (+1 credit per scraped page).",
+            "description": "Optional inline scrape of top 5 search results (+1 credit per scraped page; PDFs use the same 20-page text tier and OCR pricing as /v1/scrape).",
             "properties": {
               "formats": {
                 "type": "array",
@@ -9655,6 +9655,17 @@
               "only_main_content": {
                 "type": "boolean",
                 "default": true
+              },
+              "ocr": {
+                "type": "string",
+                "enum": [
+                  "auto",
+                  "enhanced",
+                  "force",
+                  "off"
+                ],
+                "default": "auto",
+                "description": "PDF OCR mode for inline scraped PDFs: auto (default, +1 cr/scanned page up to 20), enhanced (+3 cr/vision page up to 25), force (+1 cr/page up to 50), or off (native text only, never runs OCR). First 20 text pages included; +1 credit per additional 20 pages up to 200."
               },
               "parse": {
                 "type": "object",
@@ -9777,6 +9788,10 @@
               "credits_used": {
                 "type": "integer",
                 "example": 2
+              },
+              "credits_breakdown": {
+                "$ref": "#/components/schemas/CreditsBreakdown",
+                "description": "Itemized credit breakdown (base, scrape, pdf_pages, ocr) when inline PDF surcharges apply."
               },
               "credits_remaining": {
                 "type": "integer",
@@ -13859,6 +13874,17 @@
             "default": "auto",
             "description": "Proxy routing mode (`auto` escalates to Stealth Browser when needed unless domain Stealth status is failing; `basic` stays on 1-credit non-stealth tiers; `stealth` forces 2-credit Stealth browser directly)."
           },
+          "ocr": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "enhanced",
+              "force",
+              "off"
+            ],
+            "default": "auto",
+            "description": "PDF OCR mode when watching a PDF URL: auto (default, +1 cr/scanned page up to 20), enhanced (+3 cr/vision page up to 25), force (+1 cr/page up to 50), or off (native text only, never runs OCR). First 20 text pages included; +1 credit per additional 20 pages up to 200."
+          },
           "prompt": {
             "type": "string",
             "minLength": 1,
@@ -13998,6 +14024,16 @@
               "basic",
               "stealth"
             ]
+          },
+          "ocr": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "enhanced",
+              "force",
+              "off"
+            ],
+            "description": "PDF OCR mode for PDF monitors (`auto`, `enhanced`, `force`, or `off`)."
           },
           "prompt": {
             "type": [
@@ -14268,6 +14304,16 @@
               "basic",
               "stealth"
             ]
+          },
+          "ocr": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "enhanced",
+              "force",
+              "off"
+            ],
+            "default": "auto"
           },
           "prompt": {
             "type": [
@@ -16420,6 +16466,17 @@
             "default": "auto",
             "description": "Proxy routing mode (`auto`, `basic`, or `stealth`)."
           },
+          "ocr": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "enhanced",
+              "force",
+              "off"
+            ],
+            "default": "auto",
+            "description": "PDF OCR mode for PDF URLs in this batch: auto (default, +1 cr/scanned page up to 20), enhanced (+3 cr/vision page up to 25), force (+1 cr/page up to 50), or off (native text only, never runs OCR). First 20 text pages included; +1 credit per additional 20 pages up to 200."
+          },
           "max_age_sec": {
             "type": "integer",
             "minimum": 0,
@@ -17016,6 +17073,17 @@
             ],
             "default": "auto",
             "description": "Proxy routing mode (`auto`, `basic`, or `stealth`)."
+          },
+          "ocr": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "enhanced",
+              "force",
+              "off"
+            ],
+            "default": "auto",
+            "description": "PDF OCR mode for PDF pages discovered during this crawl: auto (default, +1 cr/scanned page up to 20), enhanced (+3 cr/vision page up to 25), force (+1 cr/page up to 50), or off (native text only, never runs OCR). First 20 text pages included; +1 credit per additional 20 pages up to 200."
           },
           "max_age_sec": {
             "type": "integer",

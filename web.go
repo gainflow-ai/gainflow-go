@@ -249,6 +249,8 @@ type SearchScrapeOptions struct {
 	Formats         []ScrapeFormat    `json:"formats,omitempty"`
 	OnlyMainContent *bool             `json:"only_main_content,omitempty"`
 	Parse           map[string]string `json:"parse,omitempty"`
+	// OCR is how result PDFs are read, as in ScrapeRequest.OCR.
+	OCR string `json:"ocr,omitempty"`
 }
 
 // SearchResponse is the ranked results of a search.
@@ -278,14 +280,16 @@ type SearchResult struct {
 
 // SearchMeta describes a search call.
 type SearchMeta struct {
-	RequestID        string    `json:"request_id"`
-	Provider         string    `json:"provider"`
-	FetchedAt        time.Time `json:"fetched_at"`
-	Cached           bool      `json:"cached"`
-	Country          string    `json:"country"`
-	CreditsUsed      int       `json:"credits_used"`
-	CreditsRemaining *int      `json:"credits_remaining,omitempty"`
-	DurationMS       int       `json:"duration_ms"`
+	RequestID   string    `json:"request_id"`
+	Provider    string    `json:"provider"`
+	FetchedAt   time.Time `json:"fetched_at"`
+	Cached      bool      `json:"cached"`
+	Country     string    `json:"country"`
+	CreditsUsed int       `json:"credits_used"`
+	// CreditsBreakdown is set when reading result PDFs cost extra.
+	CreditsBreakdown *CreditsBreakdown `json:"credits_breakdown,omitempty"`
+	CreditsRemaining *int              `json:"credits_remaining,omitempty"`
+	DurationMS       int               `json:"duration_ms"`
 }
 
 // Search finds pages on the web. Accepts [WithIdempotencyKey].
